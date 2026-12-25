@@ -1,0 +1,238 @@
+# AI101 - Encoding Knowledge as If-Then Rules
+
+Author: Matthew Catania
+Course: Introduction to AI Concepts & Math Foundations
+Project: Support Ticket Triage
+Branch: my-work
+Starting version: v1.0
+
+## 1. Understanding Rule-Based AI
+
+With a rule-based AI system, the human establishes the
+boundaries and defines the rules the system must follow
+to produce the expected results.
+
+These rules represent explicit human-written knowledge.
+Instead of learning patterns from training examples,
+the system follows predefined conditions and conclusions.
+
+## 2. Conditions and Conclusions
+
+An IF-THEN rule connects a condition to a conclusion.
+
+For example, if the ticket text contains "refund," then
+categorize the ticket as "billing."
+
+The condition is the presence of the word "refund"
+in the ticket text. The conclusion is the assignment
+of the billing category.
+
+## 3. Category Signals from Training Tickets
+
+Only the training tickets were used to identify
+the following signals.
+
+### Billing
+
+Selected signal: refund
+
+Supporting tickets: T028, T110, T154, T164
+
+Ticket T110:
+"I'd like a refund for the annual plan. I bought it
+yesterday by mistake."
+
+The customer is requesting money back from a previous
+purchase. This is a financial matter that should be
+handled by the billing department.
+
+Ambiguity:
+A customer could request their money back without
+using the word "refund." The current rule would not
+recognize that wording.
+
+### Technical
+
+Selected signal: crash
+
+Supporting tickets: T071, T157
+
+Ticket T071:
+"keeps crashing when i open a notebook"
+
+The application is not functioning as expected.
+The substring "crash" also matches variations such
+as "crashes" and "crashing."
+
+Ambiguity:
+A customer could describe the application closing
+unexpectedly without using the word "crash."
+The current rule would miss that description.
+
+### Account
+
+Selected signal: password
+
+Supporting tickets: T095, T117, T142, T199
+
+Ticket T117:
+"I forgot my password and the reset email never arrives."
+
+Passwords are directly associated with authentication
+and access to a customer's account.
+
+Ambiguity:
+Some customers abbreviate password as "pw," as seen
+in training ticket T132. The current rule would not
+recognize that abbreviation.
+
+### Other
+
+Supporting tickets: T013, T072, T177
+
+Ticket T177:
+"Can you add a word count to the editor?"
+
+This is a feature request that does not contain any
+of the selected category signals.
+
+## 4. Plain-English Routing Rules
+
+Rule 1:
+IF the ticket text contains "refund,"
+THEN return "billing."
+
+Rule 2:
+IF the ticket text contains "crash,"
+THEN return "technical."
+
+Rule 3:
+IF the ticket text contains "password,"
+THEN return "account."
+
+Default rule:
+IF none of the supported conditions match,
+THEN return "other."
+
+## 5. Input Normalization
+
+The router converts incoming ticket text to lowercase
+before checking the conditions.
+
+This allows the same rule to recognize differences
+in capitalization without requiring separate rules
+for each variation.
+
+## 6. Default Rule
+
+The default rule ensures that the function returns
+a category even when none of the predefined
+conditions match.
+
+An unmatched ticket returns "other."
+
+This does not necessarily mean the ticket belongs
+in that category. It means the current rules did
+not identify a supported category.
+
+## 7. Logic Errors and Python Exceptions
+
+A program that successfully executes but returns
+the wrong category can have a logic error.
+
+The function executes, but its decision logic is
+not configured correctly. The incorrect rule must
+be identified and corrected.
+
+For example, returning "technical" when the text
+contains "refund" would be a logic error.
+
+A Python exception occurs when the program encounters
+a problem during execution that can cause it to stop
+if the exception is not handled.
+
+For example, misspelling the lower() method as
+lowwer() would raise an AttributeError.
+
+The cause of the exception must be investigated
+and corrected before verifying the program again.
+
+## 8. Manual Functional Verification
+
+The following inputs and outputs were observed
+during manual execution of the router.
+
+### Test 1 - Lowercase billing
+
+Input: i need a refund for my subscription
+Expected: billing
+Observed: billing
+Result: PASS
+
+### Test 2 - Uppercase billing
+
+Input: I NEED A REFUND FOR MY SUBSCRIPTION
+Expected: billing
+Observed: billing
+Result: PASS
+
+### Test 3 - Technical
+
+Input: My app keeps crashing when I open a note
+Expected: technical
+Observed: technical
+Result: PASS
+
+### Test 4 - Account
+
+Input: I forgot my password
+Expected: account
+Observed: account
+Result: PASS
+
+### Test 5 - Default fallback
+
+Input: Can you add more notebook colors?
+Expected: other
+Observed: other
+Result: PASS
+
+All five manual checks completed without exceptions.
+Each input returned exactly one category.
+
+The first two checks demonstrated that capitalization
+did not change the classification.
+
+## 9. Limitations of the Rule-Based System
+
+The limitation is that the system matches predefined
+patterns rather than interpreting human intent.
+
+For example, a customer might submit the following
+ticket:
+
+"I want my money back for my subscription."
+
+A human would recognize this as a billing request.
+However, the current system would return "other"
+because the message does not contain the predefined
+keyword "refund" or another supported signal.
+
+The router matches surface text rather than
+understanding the meaning behind the message.
+
+## 10. Development and Verification
+
+The implementation uses plain substring conditions
+and lowercase normalization.
+
+AI-assisted development was used for implementation,
+review, and documentation. I directed the workflow,
+executed the program, and reviewed the observed results.
+
+Individual held-out test tickets were not inspected
+or used to develop the routing rules.
+
+The manual checks verify the intended behavior of
+the implemented rules. They do not establish the
+overall classification accuracy of the system.
