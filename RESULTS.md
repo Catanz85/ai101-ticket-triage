@@ -474,3 +474,677 @@ independent evaluation data, comparing results against
 a simple baseline, and examining individual classification
 outcomes rather than relying exclusively on a single
 overall accuracy percentage.
+
+---
+
+# Lesson 6 — Chaining Rules into an Expert System
+
+## Forward Chaining
+
+My understanding of forward chaining is that the system begins
+with information it already knows and uses rules to establish
+additional information.
+
+In this router, the initial facts come from the individual
+words extracted from a customer's support ticket. When the
+conditions of a rule are satisfied, that rule can establish
+a new fact that was not originally supplied by the customer.
+
+A subsequent rule can then use that established fact to make
+another decision.
+
+The important difference between forward chaining and simply
+checking multiple keywords is that the second rule depends
+on a conclusion produced by the first rule.
+
+The process ends when the router reaches its final routing
+decision or no further applicable rule can produce one.
+
+## Training-Supported Rule Selection
+
+I reviewed the existing router, regression tests and training
+misclassifications before selecting a new rule chain.
+
+The following training tickets were incorrectly classified
+as other instead of billing:
+
+| Ticket | Relevant evidence | Expected | Previous |
+|---|---|---|---|
+| T005 | Discount code invalid at checkout | billing | other |
+| T098 | Discount for paying upfront | billing | other |
+| T251 | Promo code applied incorrect savings | billing | other |
+| T279 | Nonprofit discount for a Team plan | billing | other |
+
+These examples support identifying promotional language
+and then establishing whether sufficient commercial context
+exists to justify a billing decision.
+
+I decided against simply adding discount to the existing
+billing keyword set because doing so would interfere with
+previously established routing behavior.
+
+For example, discount code by text must continue to return
+other under the existing regression requirements.
+
+I selected the chain using training observations only.
+Held-out ticket errors were not used to discover, select
+or justify these rules.
+
+## Proposed Rule Chain
+
+### Rule 1: identify_promotion
+
+Initial supporting words:
+
+- discount
+- promo
+
+When either whole word is present and the existing explicit
+routing rules have not already reached a decision, this rule
+will establish the following intermediate fact:
+
+`promotion_detected`
+
+This is a derived fact, not an original customer-supplied word.
+
+### Rule 2: promotion_billing
+
+The second rule will require the intermediate fact
+`promotion_detected` and at least one of the following
+supporting whole words:
+
+- checkout
+- pay
+- plan
+- off
+
+When both requirements are satisfied, the final routing
+category will be billing.
+
+The second rule cannot fire before the first rule establishes
+the intermediate fact because that fact is a mandatory part
+of its condition.
+
+Commercial keywords alone will not satisfy the dependent rule.
+
+## Existing Behavior and Rule Priority
+
+The intended routing order is:
+
+1. Existing billing rules.
+2. Existing technical rules.
+3. Existing account rules and Boolean conditions.
+4. Promotional forward-chaining rules.
+5. Existing other fallback.
+
+This placement is intended to preserve previously established
+explicit routing decisions while allowing the new chain to
+resolve supported cases that previously reached the fallback.
+
+The existing route(text) interface will continue returning
+only the final category string.
+
+The new route_with_trace(text) interface will return the
+final category and an ordered list of successful rule names.
+
+Failed conditions will not be included in the trace.
+
+## Preimplementation Predictions
+
+These predictions were established before implementing or
+executing the chained router.
+
+### Predicted Evaluation Results
+
+| Measurement | Previous result | My prediction |
+|---|---:|---:|
+| Training accuracy | 45.42% | 42.10% |
+| Held-out accuracy | 33.33% | 25.20% |
+
+My predictions anticipate lower measured accuracy on both
+datasets. I will retain these original predictions and
+compare them against the actual measurements after execution.
+
+### Predicted Decision: T005
+
+Original ticket:
+
+> The student discount code STUDY20 says it is invalid at checkout.
+
+Initial extracted facts:
+
+`at`, `checkout`, `code`, `discount`, `invalid`, `is`,
+`it`, `says`, `student`, `study20`, `the`
+
+I predict that identify_promotion will fire first because
+the initial facts contain discount.
+
+The rule will establish promotion_detected.
+
+I predict that promotion_billing will fire next because
+promotion_detected has been established and checkout is
+present in the initial facts.
+
+Expected ordered trace:
+
+1. identify_promotion
+2. promotion_billing
+
+Expected final category: billing
+
+The second rule must wait because checkout by itself does
+not establish that the ticket concerns a promotion.
+
+### Predicted Decision: T251
+
+Original ticket:
+
+> The promo code from your newsletter only took 10% off instead of 25%.
+
+Initial extracted facts:
+
+`10`, `25`, `code`, `from`, `instead`, `newsletter`,
+`of`, `off`, `only`, `promo`, `the`, `took`, `your`
+
+I predict that identify_promotion will fire first because
+the initial facts contain promo.
+
+The rule will establish promotion_detected.
+
+I predict that promotion_billing will fire next because
+the intermediate fact has been established and off is
+present in the initial facts.
+
+Expected ordered trace:
+
+1. identify_promotion
+2. promotion_billing
+
+Expected final category: billing
+
+The second rule must wait because the word off alone is
+insufficient to establish a promotional billing issue.
+
+### Additional Expected Behavior
+
+| Input | Expected category |
+|---|---|
+| discount | other |
+| checkout | other |
+| code discount | other |
+| discount code by text | other |
+| discount checkout | billing |
+| promo code off | billing |
+| two-factor code | account |
+| password discount code text | account |
+| crash discount checkout | technical |
+| refund discount checkout | billing |
+| Thanks for the new colors | other |
+
+I expect the existing regression tests to continue passing.
+
+I expect a promotion without sufficient commercial context
+to establish the intermediate fact without firing the
+dependent billing rule.
+
+I expect commercial context without a promotional fact
+to prevent both promotional rules from firing.
+
+I expect previously successful explicit routing decisions
+to remain unchanged.
+
+## Verification Plan
+
+I will verify initial fact extraction, intermediate fact
+creation, rule dependency, successful firing order, missing
+prerequisites, unrelated tickets, existing routing priority
+and the category-only return contract.
+
+I will compare the new router against the previous router
+on the training dataset to identify changed decisions.
+
+A logic defect occurs when the program executes but produces
+an incorrect category, fact or rule trace.
+
+An execution exception occurs when an error interrupts the
+program and prevents normal execution.
+
+After completing training verification, I will freeze the
+routing rules before evaluating held-out performance.
+
+I will document the actual results, decision traces,
+limitations and prediction comparisons without changing
+the rules in response to held-out errors.
+
+## Chained Router Evaluation Results
+
+### Evaluation Method
+
+I completed implementation and regression testing before
+evaluating the chained router against the training dataset.
+
+I independently compared the new router against the original
+committed router across every training ticket.
+
+The original implementation was retrieved directly from
+the following Git commit without replacing the working files:
+
+fea63a5dffb3a3f72beae20b203267008aa53f0e
+
+After completing training verification, I froze the router
+before performing the held-out evaluation.
+
+The SHA-256 fingerprint of the frozen router was:
+
+3168f9bfe5cb0df97cac880787941ff8e7d22ba2d6112bd9bf1c1162aca89744
+
+I verified that the fingerprint remained identical before
+and after held-out evaluation.
+
+I did not modify the rules in response to held-out results.
+
+### Required Evaluation Records
+
+| Classifier | Dataset | Correct | Incorrect | Total | Accuracy |
+|---|---|---:|---:|---:|---:|
+| router-chained | train | 113 | 127 | 240 | 47.08% |
+| router-chained | held-out | 20 | 40 | 60 | 33.33% |
+
+Training accuracy was calculated as 113 divided by 240.
+
+Held-out accuracy was calculated as 20 divided by 60.
+
+Both measurements were independently reconciled against
+the existing accuracy and misses functions in evaluate.py.
+
+### Original Router Comparison
+
+| Dataset | Original | Chained | Change |
+|---|---:|---:|---:|
+| Training | 45.42% | 47.08% | +1.67 percentage points |
+| Held-out | 33.33% | 33.33% | 0.00 percentage points |
+
+Percentage-point differences were calculated using the
+unrounded accuracy fractions.
+
+The chained router corrected four additional training
+tickets without reducing held-out accuracy.
+
+Held-out accuracy remained equal to the fixed technical
+majority-category baseline of 33.33%.
+
+The majority category was established from training data
+rather than selected using held-out labels.
+
+### Comparison Against My Original Predictions
+
+| Dataset | My prediction | Measured | Difference |
+|---|---:|---:|---:|
+| Training | 42.10% | 47.08% | +4.98 percentage points |
+| Held-out | 25.20% | 33.33% | +8.13 percentage points |
+
+Both measured results exceeded my original predictions.
+
+I predicted that accuracy would decrease on both datasets.
+Instead, training accuracy increased and held-out accuracy
+remained unchanged.
+
+The training comparison showed that the new chain corrected
+four previous mistakes without introducing a regression.
+
+The held-out comparison showed that the new chain did not
+change any of the original routing decisions.
+
+I retained my original predictions rather than adjusting
+them after observing the measured results.
+
+## Decision Preservation and Regression Evidence
+
+### Ticket-by-Ticket Comparison
+
+| Decision outcome | Training | Held-out | Combined |
+|---|---:|---:|---:|
+| Improved | 4 | 0 | 4 |
+| Regressed | 0 | 0 | 0 |
+| Changed but still incorrect | 0 | 0 | 0 |
+| Unchanged | 236 | 60 | 296 |
+| Total | 240 | 60 | 300 |
+
+All previously correct routing decisions were preserved
+across the 300 evaluated tickets.
+
+This establishes preservation on the evaluated datasets.
+It does not guarantee correct behavior for every possible
+future ticket.
+
+### Corrected Training Decisions
+
+| Ticket | Original | Chained | Expected |
+|---|---|---|---|
+| T005 | other | billing | billing |
+| T098 | other | billing | billing |
+| T251 | other | billing | billing |
+| T279 | other | billing | billing |
+
+These were the only four training decisions that changed.
+
+All four followed the same ordered rule chain:
+
+1. identify_promotion
+2. promotion_billing
+
+### Routing Coverage
+
+| Category | Original train | Chained train | Original held-out | Chained held-out |
+|---|---:|---:|---:|---:|
+| billing | 29 | 33 | 7 | 7 |
+| technical | 13 | 13 | 1 | 1 |
+| account | 36 | 36 | 4 | 4 |
+| other | 162 | 158 | 48 | 48 |
+| Total | 240 | 240 | 60 | 60 |
+
+The four training improvements moved from the default
+other category into billing.
+
+Technical and account routing totals remained unchanged.
+The independent ticket comparison confirmed that their
+individual decisions were also preserved.
+
+### Successful Rule Firings
+
+| Rule | Training | Held-out |
+|---|---:|---:|
+| billing_keyword | 29 | 7 |
+| technical_keyword | 13 | 1 |
+| account_keyword | 34 | 4 |
+| account_verification_code | 2 | 0 |
+| identify_promotion | 4 | 0 |
+| promotion_billing | 4 | 0 |
+| other_default | 158 | 48 |
+
+Rule firing counts can exceed the number of tickets because
+a single ticket can trigger multiple successful rules.
+
+The training dataset produced 244 successful rule firings
+across 240 tickets because four tickets each required two
+successful rules.
+
+The held-out dataset produced 60 successful rule firings
+across 60 tickets.
+
+## Verified Decision Traces
+
+### Trace 1 — T005
+
+Original training ticket:
+
+> The student discount code STUDY20 says it is invalid at checkout.
+
+Expected category: billing
+
+Previous category: other
+
+Initial extracted facts:
+
+at, checkout, code, discount, invalid, is, it, says,
+student, study20, the
+
+The initial facts did not include promotion_detected.
+
+#### First Successful Rule: identify_promotion
+
+The extracted facts contained the whole word discount.
+
+The identify_promotion rule recognized this promotional
+language and added the intermediate fact promotion_detected.
+
+This conclusion was established by the router rather than
+directly supplied by the customer.
+
+#### Second Successful Rule: promotion_billing
+
+The promotion_billing rule used the newly established
+promotion_detected fact together with checkout, which
+was already present in the initial extracted facts.
+
+Both requirements were satisfied, allowing the router
+to establish billing as the final category.
+
+The second rule could not reach this conclusion from
+checkout alone.
+
+#### Observed Ordered Trace
+
+| Sequence | Observation |
+|---|---|
+| Initial promotional fact | Absent |
+| Rule 1 | identify_promotion |
+| Derived fact | promotion_detected |
+| Supporting commercial fact | checkout |
+| Rule 2 | promotion_billing |
+| Final category | billing |
+| Public route return type | str |
+
+Observed trace: ['identify_promotion', 'promotion_billing']
+
+The observed category and firing order matched my original
+decision prediction.
+
+The customer was reporting a promotional pricing problem
+during checkout rather than an authentication-code problem.
+
+The chain established that distinction using the available
+ticket facts.
+
+### Trace 2 — T251
+
+Original training ticket:
+
+> The promo code from your newsletter only took 10% off instead of 25%.
+
+Expected category: billing
+
+Previous category: other
+
+Initial extracted facts:
+
+10, 25, code, from, instead, newsletter, of, off,
+only, promo, the, took, your
+
+The initial facts did not include promotion_detected.
+
+#### First Successful Rule: identify_promotion
+
+The extracted facts contained the whole word promo.
+
+Although the customer did not use the word discount,
+the identify_promotion rule established the same
+intermediate fact as the previous example.
+
+The newly established fact was promotion_detected.
+
+#### Second Successful Rule: promotion_billing
+
+The promotion_billing rule used the derived promotional
+fact together with the initial word off.
+
+Both conditions were satisfied, producing the billing
+classification.
+
+The dependent rule did not require the customer to use
+the same exact wording as T005.
+
+#### Observed Ordered Trace
+
+| Sequence | Observation |
+|---|---|
+| Initial promotional fact | Absent |
+| Rule 1 | identify_promotion |
+| Derived fact | promotion_detected |
+| Supporting commercial fact | off |
+| Rule 2 | promotion_billing |
+| Final category | billing |
+| Public route return type | str |
+
+Observed trace: ['identify_promotion', 'promotion_billing']
+
+The observed category and firing order matched my original
+decision prediction.
+
+This ticket concerned an incorrect promotional reduction
+rather than an invalid checkout code.
+
+Both tickets reached the same appropriate category through
+the same intermediate fact using different supporting words.
+
+## Dependency and Negative-Case Verification
+
+I tested situations where required conditions were missing
+to verify that the dependent rule could not fire prematurely.
+
+| Input | Derived fact | Successful rules | Category |
+|---|---|---|---|
+| checkout | No | other_default | other |
+| discount code | Yes | identify_promotion, other_default | other |
+| Thanks for the new colors | No | other_default | other |
+| discount checkout | Yes | identify_promotion, promotion_billing | billing |
+
+The checkout-only case demonstrated that commercial context
+could not independently trigger the promotional billing rule.
+
+The discount code case demonstrated that an intermediate
+fact could be successfully established without producing
+a billing decision when commercial context was absent.
+
+The unrelated ticket demonstrated that unsuccessful
+promotional conditions were excluded from the decision trace.
+
+I also verified that entering promotion_detected directly
+as customer text could not establish the internal derived fact.
+
+Extracted words and derived facts are maintained separately
+for each routing operation.
+
+## Automated Verification Summary
+
+| Verification | Result |
+|---|---:|
+| Original regression tests | 12/12 passed |
+| New forward-chaining tests | 12/12 passed |
+| Combined automated tests | 24/24 passed |
+| Focused fact and trace inspections | 5/5 passed |
+| Independent training acceptance checks | 19/19 passed |
+| Independent held-out acceptance checks | 15/15 passed |
+| Category-only interface checks | 300/300 passed |
+| Trace consistency checks | 300/300 passed |
+
+The original keyword extraction function, keyword sets,
+existing regression test classes, evaluation source,
+datasets and command-line coverage reporting were preserved.
+
+The route(text) function continued returning a category
+string, while route_with_trace(text) returned the category
+and an ordered list of successful rule names.
+
+No execution exceptions occurred during the completed
+automated router verification.
+
+No routing regressions were detected against the previous
+classifier on either evaluated dataset.
+
+## Remaining Failure and Known Limitations
+
+### Remaining Training Failure — T007
+
+Original training ticket:
+
+> pymt failed but $ left my acct
+
+Expected category: billing
+
+Observed category: other
+
+This ticket remained incorrectly classified after the
+forward-chaining implementation.
+
+The customer used abbreviated language instead of the
+existing payment and account keywords.
+
+The ticket also did not satisfy the promotional rules.
+
+The router completed execution normally but produced an
+incorrect classification. This is a classification
+limitation rather than an execution exception.
+
+The forward-chaining implementation was designed to address
+a specific promotional routing problem.
+
+It did not provide a general solution for abbreviations,
+informal language, missing context or unfamiliar wording.
+
+I retained this failure as evidence of the remaining
+limitations rather than expanding the approved rule scope.
+
+### Generalization Limitations
+
+Training accuracy was 47.08%, while held-out accuracy
+was 33.33%, a decrease of 13.75 percentage points.
+
+The original router had a training-to-held-out decrease
+of approximately 12.08 percentage points.
+
+The additional training improvements increased the measured
+difference without improving held-out accuracy.
+
+Neither promotional rule fired during held-out evaluation.
+
+Consequently, the held-out results do not establish whether
+the promotional chain will correctly classify new qualifying
+promotional tickets.
+
+The evaluation establishes that all 60 existing held-out
+decisions were preserved, but it does not establish that
+the promotional chain generalizes successfully.
+
+The router continued relying heavily on its default other
+category, producing 158 training fallback decisions and
+48 held-out fallback decisions.
+
+Whole-word rules remain dependent on the vocabulary and
+context explicitly covered by their conditions.
+
+Words such as off and plan may also appear in contexts
+unrelated to promotional billing.
+
+Combining them with a promotional fact reduces the scope
+of the rule but does not eliminate the possibility of
+future misclassification.
+
+## Lesson 6 Conclusion
+
+The forward-chaining implementation successfully allowed
+one rule to establish an intermediate fact that a second
+rule required before reaching a final decision.
+
+The decision traces made it possible to verify not only
+which category the router selected but also which successful
+rules contributed to that decision and in what order.
+
+The new chain corrected four documented training errors
+without changing any previously correct decisions across
+the evaluated datasets.
+
+However, improving training accuracy did not automatically
+improve held-out accuracy.
+
+My main takeaway is that demonstrating correct rule execution,
+preserving existing behavior and demonstrating performance
+on new examples are separate verification objectives.
+
+The implementation satisfied the tested rule dependencies
+and preserved existing decisions, while the effectiveness
+of the new promotional chain on additional qualifying
+tickets remains unverified.
+
+I preserved the frozen implementation and did not use
+held-out results to modify or expand the rules.

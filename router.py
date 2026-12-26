@@ -16,35 +16,72 @@ def words(text):
     return set(cleaned.split())
 
 
-def route(text):
-    """Check billing, technical, then account. Return other if none match."""
-    ticket_words = words(text)
+def _promotion_rules(ticket_words, derived_facts, trace):
+    """Apply promotional rules in dependency order."""
 
-    # First-match priority: billing > technical > account > other.
+    # T005, T098, T251 and T279 support promotional language.
+    if ticket_words & {"discount", "promo"}:
+        derived_facts.add("promotion_detected")
+        trace.append("identify_promotion")
+
+    # Commercial context alone cannot establish promotion billing.
+    if (
+        "promotion_detected" in derived_facts
+        and ticket_words & {"checkout", "pay", "plan", "off"}
+    ):
+        trace.append("promotion_billing")
+        return "billing"
+
+    return None
+
+
+def route_with_trace(text):
+    """Return the final category and successful rules in firing order."""
+    ticket_words = words(text)
+    derived_facts = set()
+    trace = []
+
+    # Preserve existing first-match routing priority.
     # Billing takes priority because payment and charge problems
     # may also mention technical errors or customer accounts
     # (T147, T230, T272).
-    # Technical issues retain priority over broader account
-    # keywords to preserve the established routing policy.
     if ticket_words & BILLING:
-        return "billing"
+        trace.append("billing_keyword")
+        return "billing", trace
 
+    # Technical issues retain priority over broader account keywords.
     if ticket_words & TECHNICAL:
-        return "technical"
+        trace.append("technical_keyword")
+        return "technical", trace
+
+    if ticket_words & ACCOUNT:
+        trace.append("account_keyword")
+        return "account", trace
 
     # T020: sign-in code by text; T062: two-factor code.
     # T005: discount codes are not authentication codes.
     if (
-        (ticket_words & ACCOUNT)
-        or (
-            "code" in ticket_words
-            and ("text" in ticket_words or "factor" in ticket_words)
-            and not ("discount" in ticket_words)
-        )
+        "code" in ticket_words
+        and ("text" in ticket_words or "factor" in ticket_words)
+        and not ("discount" in ticket_words)
     ):
-        return "account"
+        trace.append("account_verification_code")
+        return "account", trace
 
-    return "other"
+    # Forward chaining is attempted before the original fallback.
+    category = _promotion_rules(ticket_words, derived_facts, trace)
+
+    if category is not None:
+        return category, trace
+
+    trace.append("other_default")
+    return "other", trace
+
+
+def route(text):
+    """Preserve the original category-only routing interface."""
+    category, _ = route_with_trace(text)
+    return category
 
 
 if __name__ == "__main__":

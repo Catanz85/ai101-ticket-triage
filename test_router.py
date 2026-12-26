@@ -1,6 +1,7 @@
 import unittest
 
 from router import ACCOUNT, BILLING, TECHNICAL, route, words
+from router import _promotion_rules, route_with_trace
 
 
 class WordsTests(unittest.TestCase):
@@ -99,6 +100,140 @@ class BooleanRouteTests(unittest.TestCase):
         for text, expected in cases:
             with self.subTest(text=text):
                 self.assertEqual(route(text), expected)
+
+
+class ForwardChainingTests(unittest.TestCase):
+    def test_initial_fact_extraction(self):
+        facts = words("DISCOUNT code, at checkout!")
+        self.assertEqual(facts, {"discount", "code", "at", "checkout"})
+        self.assertNotIn("promotion_detected", facts)
+
+    def test_intermediate_fact_creation(self):
+        initial = words("discount code")
+        derived = set()
+        trace = []
+
+        result = _promotion_rules(initial, derived, trace)
+
+        self.assertIsNone(result)
+        self.assertEqual(derived, {"promotion_detected"})
+        self.assertEqual(trace, ["identify_promotion"])
+        self.assertEqual(initial, {"discount", "code"})
+
+    def test_t005_ordered_chain(self):
+        text = (
+            "The student discount code STUDY20 says "
+            "it is invalid at checkout."
+        )
+        self.assertEqual(
+            route_with_trace(text),
+            ("billing", ["identify_promotion", "promotion_billing"]),
+        )
+
+    def test_t251_ordered_chain(self):
+        text = (
+            "The promo code from your newsletter only "
+            "took 10% off instead of 25%."
+        )
+        self.assertEqual(
+            route_with_trace(text),
+            ("billing", ["identify_promotion", "promotion_billing"]),
+        )
+
+    def test_additional_training_supported_cases(self):
+        examples = (
+            "Is there a discount if we pay for two years upfront?",
+            "Do you offer a nonprofit discount for the Team plan?",
+        )
+
+        for text in examples:
+            with self.subTest(text=text):
+                self.assertEqual(
+                    route_with_trace(text),
+                    ("billing", ["identify_promotion", "promotion_billing"]),
+                )
+
+    def test_missing_prerequisite(self):
+        for text in ("checkout", "pay", "plan", "off"):
+            with self.subTest(text=text):
+                derived = set()
+                trace = []
+
+                result = _promotion_rules(words(text), derived, trace)
+
+                self.assertIsNone(result)
+                self.assertEqual(derived, set())
+                self.assertEqual(trace, [])
+                self.assertEqual(
+                    route_with_trace(text),
+                    ("other", ["other_default"]),
+                )
+
+    def test_missing_commercial_context(self):
+        for text in ("discount", "promo", "discount code by text"):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    route_with_trace(text),
+                    ("other", ["identify_promotion", "other_default"]),
+                )
+
+    def test_customer_cannot_supply_derived_fact(self):
+        self.assertEqual(
+            route_with_trace("promotion_detected checkout"),
+            ("other", ["other_default"]),
+        )
+
+    def test_unrelated_tickets(self):
+        for text in ("", "Thanks for the new colors", "?!..."):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    route_with_trace(text),
+                    ("other", ["other_default"]),
+                )
+
+    def test_existing_rule_priority_and_traces(self):
+        cases = (
+            ("refund discount checkout", "billing", "billing_keyword"),
+            ("crash discount checkout", "technical", "technical_keyword"),
+            ("password discount checkout", "account", "account_keyword"),
+            ("code text", "account", "account_verification_code"),
+            ("two-factor code", "account", "account_verification_code"),
+            ("refund crash password", "billing", "billing_keyword"),
+        )
+
+        for text, category, rule in cases:
+            with self.subTest(text=text):
+                self.assertEqual(route_with_trace(text), (category, [rule]))
+
+    def test_category_only_contract(self):
+        examples = (
+            "discount checkout",
+            "promo code off",
+            "password",
+            "crash",
+            "refund",
+            "discount",
+            "unrelated",
+        )
+
+        for text in examples:
+            with self.subTest(text=text):
+                category, trace = route_with_trace(text)
+                self.assertIs(type(route(text)), str)
+                self.assertIs(type(trace), list)
+                self.assertEqual(route(text), category)
+
+    def test_whole_words_and_fact_isolation(self):
+        self.assertEqual(route("discount checkout"), "billing")
+
+        for text in (
+            "discounted checkout",
+            "promotion checkout",
+            "discount payoff",
+            "checkout",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(route(text), "other")
 
 
 if __name__ == "__main__":
