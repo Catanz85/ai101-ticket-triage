@@ -64,5 +64,42 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(route("password crash"), "technical")
 
 
+class BooleanRouteTests(unittest.TestCase):
+    def test_compound_truth_table(self):
+        cases = [
+            ("", "other"),
+            ("discount", "other"),
+            ("text", "other"),
+            ("text discount", "other"),
+            ("code", "other"),
+            ("code discount", "other"),
+            ("code text", "account"),
+            ("code text discount", "other"),
+        ]
+
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(route(text), expected)
+
+    def test_boolean_routing_cases(self):
+        cases = [
+            ("sign-in code by text message", "account"),
+            ("two-factor code", "account"),
+            ("factor", "other"),
+            ("code email", "other"),
+            ("discount code by text", "other"),
+            ("code factor discount", "other"),
+            ("password", "account"),
+            ("password discount code text", "account"),
+            ("refund code text", "billing"),
+            ("crash code factor", "technical"),
+            ("", "other"),
+        ]
+
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(route(text), expected)
+
+
 if __name__ == "__main__":
     unittest.main()

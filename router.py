@@ -26,7 +26,16 @@ def route(text):
     if ticket_words & TECHNICAL:
         return "technical"
 
-    if ticket_words & ACCOUNT:
+    # T020: sign-in code by text; T062: two-factor code.
+    # T005: discount codes are not authentication codes.
+    if (
+        (ticket_words & ACCOUNT)
+        or (
+            "code" in ticket_words
+            and ("text" in ticket_words or "factor" in ticket_words)
+            and not ("discount" in ticket_words)
+        )
+    ):
         return "account"
 
     return "other"
