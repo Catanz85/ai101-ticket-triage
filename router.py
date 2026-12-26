@@ -20,6 +20,12 @@ def route(text):
     """Check billing, technical, then account. Return other if none match."""
     ticket_words = words(text)
 
+    # First-match priority: billing > technical > account > other.
+    # Billing takes priority because payment and charge problems
+    # may also mention technical errors or customer accounts
+    # (T147, T230, T272).
+    # Technical issues retain priority over broader account
+    # keywords to preserve the established routing policy.
     if ticket_words & BILLING:
         return "billing"
 
@@ -39,3 +45,38 @@ def route(text):
         return "account"
 
     return "other"
+
+
+if __name__ == "__main__":
+    from collections import Counter
+    from tickets import load_tickets
+
+    training = load_tickets("train")
+    assert len(training) == 240
+
+    counts = Counter()
+    allowed = {"billing", "technical", "account", "other"}
+
+    for ticket in training:
+        category = route(ticket["text"])
+
+        assert isinstance(category, str)
+        assert category in allowed
+
+        marker = "other-default" if category == "other" else category
+        counts[marker] += 1
+
+    total = sum(counts.values())
+
+    print("=== BUILD DATA ROUTING COVERAGE ===")
+    print("Dataset: train")
+
+    for category in ("billing", "technical", "account", "other-default"):
+        print(f"{category}: {counts[category]}")
+
+    print(f"total build tickets: {len(training)}")
+    print(f"count reconciliation: {total} == {len(training)}")
+
+    assert total == len(training) == 240
+
+    print("PASS: Coverage counts reconcile")

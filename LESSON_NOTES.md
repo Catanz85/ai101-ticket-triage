@@ -232,3 +232,93 @@ or used to develop the routing rules.
 The manual checks verify the intended behavior of
 the implemented rules. They do not establish the
 overall classification accuracy of the system.
+
+## Ordering Rules and Checking Coverage
+
+### Explicit Priority
+
+The first matching rule wins:
+
+1. Billing
+2. Technical
+3. Account
+4. Other (fallback)
+
+The existing order was retained intentionally after inspecting
+all 240 training tickets.
+
+Billing takes precedence when payment or charge problems also
+mention technical errors or account information. Technical
+precedence over account remains unchanged to preserve established
+routing behavior.
+
+### Observed Training Conflicts
+
+| Ticket | Matching rules | Current winner | Decision |
+|---|---|---|---|
+| T147 | billing, account | billing | Unexpected charge |
+| T230 | billing, technical | billing | Payment method problem |
+| T272 | billing, account | billing | Charge transfer request |
+
+Moving account ahead of billing would change the first and third
+conflicts. Moving technical ahead of billing would change T230.
+
+No technical-versus-account conflict was observed in the training
+dataset. No rule reordering was necessary.
+
+### Rule Reachability
+
+| Rule | Matches | First-match wins | Preempted |
+|---|---:|---:|---:|
+| Billing | 29 | 29 | 0 |
+| Technical | 14 | 13 | 1 |
+| Account | 38 | 36 | 2 |
+
+Each named category produced at least one result on the training
+data. No named category rule was observed to be unreachable.
+
+Broad keywords such as account and error can overlap with billing
+signals. The three observed conflicts support retaining billing
+precedence.
+
+The authentication-code condition matched two training tickets
+without existing account keywords. Both routed to account.
+No cross-category compound overlap was observed.
+
+### Coverage Measurement
+
+Run:
+
+    python3 -B router.py
+
+The reporting entry point loads only the training split and
+calls the existing route() function for each ticket.
+
+collections.Counter records the routing outcomes.
+
+The measurement-only marker other-default represents tickets
+returned as other. It does not change the public router output.
+
+Pre-implementation audit results:
+
+| Outcome | Count |
+|---|---:|
+| Billing | 29 |
+| Technical | 13 |
+| Account | 36 |
+| Other-default | 162 |
+| Total | 240 |
+
+Expected post-implementation counts remain identical because the
+classification conditions and rule order are unchanged.
+
+Fallback examples include T005, which describes a discount-code
+problem without a supported billing keyword.
+
+The fallback demonstrates that the existing rules do not recognize
+every possible way a customer describes a request.
+
+Coverage describes routing outcomes and does not measure
+classification accuracy.
+
+Held-out evaluation tickets were not loaded or analyzed.
