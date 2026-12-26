@@ -1148,3 +1148,785 @@ tickets remains unverified.
 
 I preserved the frozen implementation and did not use
 held-out results to modify or expand the rules.
+
+
+---
+
+# Lesson 7 — States, Moves, Graphs and Trees
+
+## 1. Pre-implementation engineering record
+
+Course: AI101
+Unit: 02
+Lesson: 07
+Date: 2026-12-26
+Repository: ai101-ticket-triage
+Branch: my-work
+Course version: v1.0
+Baseline commit: 8ee9511ec8edd6d95c499bce8cd60d6354d4f7d9
+
+Engineering design reviewed and approved before implementation.
+
+The existing repository maze loader was inspected and executed
+to establish the supplied maze representation.
+
+The predictions below were recorded following loader inspection
+but before implementing or executing neighbors().
+
+No neighbor execution results were used to establish these
+predictions.
+
+## 2. Existing maze observations
+
+The official repository loader reported:
+
+| Property | Observed value |
+|---|---|
+| Rows | 13 |
+| Columns | 12 |
+| Start | (1, 1) |
+| Goal | (11, 10) |
+| Grid representation | List of strings |
+| State representation | Coordinate tuple |
+| Coordinate indexing | Zero-based |
+| Wall | # |
+| Open floor | . |
+| Start marker | S |
+| Goal marker | G |
+
+The existing maze loader and supplied maze data will remain
+unchanged.
+
+## 3. Proposed state and movement model
+
+The proposed implementation will use a two-element tuple
+containing the row and column of a maze position.
+
+The initial state is expected to be (1, 1).
+The target state is expected to be (11, 10).
+
+The implementation will accept the loaded grid and a coordinate
+tuple through the following interface:
+
+neighbors(maze, state)
+
+The expected return value is an ordered list of valid
+neighboring coordinate tuples.
+
+The four candidate positions will be considered in this
+exact order:
+
+| Order | Direction | Candidate |
+|---|---|---|
+| 1 | Up | (row - 1, col) |
+| 2 | Down | (row + 1, col) |
+| 3 | Left | (row, col - 1) |
+| 4 | Right | (row, col + 1) |
+
+Each candidate must be inside the supplied grid before its
+cell contents are accessed.
+
+Valid destination markers are open floor, start and goal.
+
+Wall destinations will be excluded.
+
+Diagonal movement and movement across multiple cells will
+not be permitted.
+
+The input maze is expected to remain unchanged.
+
+## 4. Boundary coverage limitation
+
+Inspection of the supplied maze established that every cell
+on its outermost perimeter is a wall.
+
+The following outer boundaries are entirely blocked:
+
+- Row 0
+- Row 12
+- Column 0
+- Column 11
+
+Consequently, the supplied maze has no valid open state on
+the outermost boundary.
+
+Testing valid open states using only this maze cannot directly
+exercise an attempted move beyond the outermost grid coordinates.
+
+The original maze will therefore be used for actual-maze
+verification, with a supplemental open three-by-three fixture
+used to isolate boundary behavior.
+
+The supplemental fixture will not replace or modify the
+official maze.
+
+This coverage limitation and supplemental approach will be
+disclosed in the final submission.
+
+## 5. Actual-maze predictions
+
+All expected results below were established manually from
+the supplied maze before neighbor execution.
+
+### L07-A01 — Start state
+
+Input: (1, 1)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (0, 1) | Reject: wall |
+| Down | (2, 1) | Accept |
+| Left | (1, 0) | Reject: wall |
+| Right | (1, 2) | Accept |
+
+Expected ordered result: [(2, 1), (1, 2)]
+
+### L07-A02 — Upper corridor
+
+Input: (1, 2)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (0, 2) | Reject: wall |
+| Down | (2, 2) | Reject: wall |
+| Left | (1, 1) | Accept: start |
+| Right | (1, 3) | Accept |
+
+Expected ordered result: [(1, 1), (1, 3)]
+
+### L07-A03 — Interior turn
+
+Input: (3, 3)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (2, 3) | Reject: wall |
+| Down | (4, 3) | Accept |
+| Left | (3, 2) | Reject: wall |
+| Right | (3, 4) | Accept |
+
+Expected ordered result: [(4, 3), (3, 4)]
+
+### L07-A04 — Three-way junction
+
+Input: (5, 8)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (4, 8) | Accept |
+| Down | (6, 8) | Accept |
+| Left | (5, 7) | Accept |
+| Right | (5, 9) | Reject: wall |
+
+Expected ordered result: [(4, 8), (6, 8), (5, 7)]
+
+### L07-A05 — Vertical corridor
+
+Input: (4, 1)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (3, 1) | Accept |
+| Down | (5, 1) | Accept |
+| Left | (4, 0) | Reject: wall |
+| Right | (4, 2) | Reject: wall |
+
+Expected ordered result: [(3, 1), (5, 1)]
+
+### L07-A06 — Goal state
+
+Input: (11, 10)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (10, 10) | Accept |
+| Down | (12, 10) | Reject: wall |
+| Left | (11, 9) | Accept |
+| Right | (11, 11) | Reject: wall |
+
+Expected ordered result: [(10, 10), (11, 9)]
+
+## 6. Supplemental boundary fixture predictions
+
+The supplemental fixture contains nine traversable positions.
+
+| Row | Column 0 | Column 1 | Column 2 |
+|---|---|---|---|
+| 0 | S | . | . |
+| 1 | . | . | . |
+| 2 | . | . | G |
+
+Supplemental start: (0, 0)
+Supplemental goal: (2, 2)
+
+### L07-B01 — Upper-left corner
+
+Input: (0, 0)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (-1, 0) | Reject: outside grid |
+| Down | (1, 0) | Accept |
+| Left | (0, -1) | Reject: outside grid |
+| Right | (0, 1) | Accept |
+
+Expected ordered result: [(1, 0), (0, 1)]
+
+### L07-B02 — Upper boundary
+
+Input: (0, 1)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (-1, 1) | Reject: outside grid |
+| Down | (1, 1) | Accept |
+| Left | (0, 0) | Accept: start |
+| Right | (0, 2) | Accept |
+
+Expected ordered result: [(1, 1), (0, 0), (0, 2)]
+
+### L07-B03 — Left boundary
+
+Input: (1, 0)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (0, 0) | Accept: start |
+| Down | (2, 0) | Accept |
+| Left | (1, -1) | Reject: outside grid |
+| Right | (1, 1) | Accept |
+
+Expected ordered result: [(0, 0), (2, 0), (1, 1)]
+
+### L07-B04 — Four-direction center
+
+Input: (1, 1)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (0, 1) | Accept |
+| Down | (2, 1) | Accept |
+| Left | (1, 0) | Accept |
+| Right | (1, 2) | Accept |
+
+Expected ordered result: [(0, 1), (2, 1), (1, 0), (1, 2)]
+
+### L07-B05 — Lower-right corner
+
+Input: (2, 2)
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (1, 2) | Accept |
+| Down | (3, 2) | Reject: outside grid |
+| Left | (2, 1) | Accept |
+| Right | (2, 3) | Reject: outside grid |
+
+Expected ordered result: [(1, 2), (2, 1)]
+
+## 7. Graph and adjacency-list predictions
+
+The supplied maze's start position is expected to have two
+directly reachable neighboring states.
+
+Predicted adjacency-list entry:
+
+(1, 1): [(2, 1), (1, 2)]
+
+The supplemental three-by-three graph is expected to contain
+nine open nodes and twelve undirected connections.
+
+The center position is expected to have four direct connections.
+
+Predicted center adjacency-list entry:
+
+(1, 1): [(0, 1), (2, 1), (1, 0), (1, 2)]
+
+The supplemental start is expected to have two direct
+connections.
+
+Predicted supplemental start adjacency-list entry:
+
+(0, 0): [(1, 0), (0, 1)]
+
+## 8. Search-tree prediction
+
+The underlying graph is expected to represent each open
+coordinate as a reusable node with directly reachable
+connections.
+
+A conceptual search tree rooted at the supplemental start
+is expected to unfold the possible sequences of moves
+from that position.
+
+The same coordinate may appear in multiple branches when
+different move sequences reach it.
+
+For example, the supplemental center position (1, 1) is
+expected to occur through both of these sequences:
+
+- (0, 0) to (1, 0) to (1, 1)
+- (0, 0) to (0, 1) to (1, 1)
+
+The graph is expected to contain one center node, while
+the unfolded tree may display that coordinate more than once.
+
+The diagram will be manually constructed and limited to
+illustrating possible state sequences.
+
+No search algorithm will be implemented.
+
+## 9. Anticipated implementation defects
+
+The verification plan will account for:
+
+- Incorrect row and column handling.
+- Reversed directional ordering.
+- Incorrect wall acceptance.
+- Accidental exclusion of start or goal destinations.
+- Missing lower-bound validation.
+- Missing upper-bound validation.
+- Python negative-index wrapping.
+- Unintended diagonal movement.
+- Modification of the supplied maze.
+- Incorrect return structure.
+
+Boundary validation must precede cell access because Python
+negative indexes can access cells from the opposite end
+of a sequence.
+
+## 10. Planned verification
+
+The proposed acceptance suite contains:
+
+- Six explicit supplied-maze cases.
+- Five explicit supplemental fixture cases.
+- Exact ordered-result comparisons.
+- Verification of coordinate tuple structure.
+- Verification of input preservation.
+- Repeated-call consistency checks.
+- A final independent start-state demonstration.
+
+Each explicit test will retain its original expected result
+and be compared with its observed result after execution.
+
+Predictions will be identified as confirmed or disproved
+without rewriting the original prediction record.
+
+The full terminal evidence will be retained for instructor
+review.
+
+## 11. Change-control restrictions
+
+The authorized implementation scope is:
+
+- search.py
+- test_search.py
+- RESULTS.md
+
+The existing maze loader, supplied maze, router, ticket
+datasets and evaluation infrastructure will remain unchanged.
+
+Implementation will use only the Python standard library.
+
+No future search strategies or unrelated course concepts
+will be introduced.
+
+## 12. Pre-implementation status
+
+Prediction record: Established.
+Engineering design: Owner approved.
+Implementation: Not yet performed at this checkpoint.
+Neighbor execution: Not yet performed at this checkpoint.
+Observed results: Pending.
+
+
+## 13. Engineering reference representations
+
+Design reference: L07-REP-001
+
+Engineering owner authorization: Approved.
+
+These are engineering-agent-proposed reference representations
+reviewed by the engineering owner.
+
+They document the approved design and are not presented as
+independent student-authored conceptual explanations or
+hand-worked academic evidence.
+
+The supplemental three-by-three fixture is used consistently
+across all four representations.
+
+No neighbor implementation or execution was used to generate
+these design references.
+
+### 13.1 Grid representation
+
+Supplemental fixture:
+
+    S..
+    ...
+    ..G
+
+Coordinate representation:
+
+             Column
+            0     1     2
+
+    Row 0   S     .     .
+    Row 1   .     .     .
+    Row 2   .     .     G
+
+Coordinate identities:
+
+    (0,0)   (0,1)   (0,2)
+    (1,0)   (1,1)   (1,2)
+    (2,0)   (2,1)   (2,2)
+
+Legend:
+
+- S: Start (0, 0)
+- G: Goal (2, 2)
+- .: Open floor
+
+Expected open states: 9
+Expected blocked states: 0
+Expected open perimeter states: 8
+
+### 13.2 Underlying graph representation
+
+    (0,0)----(0,1)----(0,2)
+      |        |        |
+      |        |        |
+    (1,0)----(1,1)----(1,2)
+      |        |        |
+      |        |        |
+    (2,0)----(2,1)----(2,2)
+
+Graph design properties:
+
+- Nine distinct coordinate nodes.
+- Six horizontal connections.
+- Six vertical connections.
+- Twelve undirected connections in total.
+- Connections permit movement in either direction.
+- No diagonal connections.
+- No connections beyond the fixture boundary.
+
+### 13.3 Complete adjacency-list representation
+
+The proposed entries retain the required directional order:
+up, down, left, right.
+
+    (0,0): [(1,0), (0,1)]
+    (0,1): [(1,1), (0,0), (0,2)]
+    (0,2): [(1,2), (0,1)]
+
+    (1,0): [(0,0), (2,0), (1,1)]
+    (1,1): [(0,1), (2,1), (1,0), (1,2)]
+    (1,2): [(0,2), (2,2), (1,1)]
+
+    (2,0): [(1,0), (2,1)]
+    (2,1): [(1,1), (2,0), (2,2)]
+    (2,2): [(1,2), (2,1)]
+
+Expected adjacency entries: 9
+Expected listed neighbor references: 24
+
+Each undirected graph connection is represented from
+both of its endpoints in the adjacency list.
+
+### 13.4 Conceptual search-tree representation
+
+The proposed tree is manually specified as a limited
+two-move illustration rooted at (0, 0).
+
+    (0,0) START
+    |
+    +-- Down: (1,0)
+    |   |
+    |   +-- Up:    (0,0)
+    |   +-- Down:  (2,0)
+    |   +-- Right: (1,1)
+    |
+    +-- Right: (0,1)
+        |
+        +-- Down:  (1,1)
+        +-- Left:  (0,0)
+        +-- Right: (0,2)
+
+Expected first-move occurrences: 2
+Expected second-move occurrences: 6
+
+Two different movement sequences reach the center:
+
+    (0,0) -> (1,0) -> (1,1)
+    (0,0) -> (0,1) -> (1,1)
+
+The center coordinate occurs once in the underlying graph
+but appears in two different branches of this illustration.
+
+Two possible movement sequences return to the start:
+
+    (0,0) -> (1,0) -> (0,0)
+    (0,0) -> (0,1) -> (0,0)
+
+Returns to the start are deliberately retained to illustrate
+possible state sequences.
+
+The two-move limit is a diagram presentation boundary,
+not an implemented search strategy.
+
+### 13.5 Representation review status
+
+Grid design: Approved.
+Graph design: Approved.
+Adjacency-list design: Approved.
+Conceptual tree design: Approved.
+
+Independent student conceptual explanations: Pending.
+Independent hand-worked academic representations: Pending.
+Implementation: Pending.
+Neighbor execution evidence: Pending.
+
+
+## 14. Supplemental behavioral predictions
+
+Engineering package: L07-IMP-001
+Engineering owner review: Approved.
+
+The following four behavioral predictions were approved
+before creating or executing the search implementation.
+
+The original eleven explicit predictions remain unchanged.
+
+### L07-C01 — Input preservation
+
+Maze source: Official repository maze.
+Input state: (1, 1).
+
+Expected ordered result: [(2, 1), (1, 2)]
+
+The original grid must remain identical to its
+pre-execution contents following the function call.
+
+### L07-C02 — Return structure
+
+Maze source: Supplemental three-by-three fixture.
+Input state: (1, 1).
+
+Expected ordered result: [(0, 1), (2, 1), (1, 0), (1, 2)]
+
+The result is expected to be a list containing two-element
+coordinate tuples with integer row and column values.
+
+### L07-C03 — Repeated-call consistency
+
+Maze source: Official repository maze.
+Input state: (5, 8).
+
+Expected ordered result: [(4, 8), (6, 8), (5, 7)]
+
+Repeated calls with identical inputs are expected to produce
+identical ordered results without accumulating coordinates
+from previous calls.
+
+### L07-C04 — Goal destination acceptance
+
+Maze source: Official repository maze.
+Input state: (10, 10).
+
+| Direction | Candidate | Prediction |
+|---|---|---|
+| Up | (9, 10) | Accept |
+| Down | (11, 10) | Accept: goal |
+| Left | (10, 9) | Reject: wall |
+| Right | (10, 11) | Reject: wall |
+
+Expected ordered result: [(9, 10), (11, 10)]
+
+This additional case distinguishes movement into the goal
+from movement originating at the goal.
+
+### 14.1 Approved verification inventory
+
+| Category | Cases |
+|---|---:|
+| Primary official-maze predictions | 6 |
+| Supplemental boundary predictions | 5 |
+| Additional behavioral predictions | 4 |
+| Total automated test cases | 15 |
+
+Expected passing cases: 15.
+Expected failing cases: 0.
+Expected execution errors: 0.
+
+These are pre-execution expectations, not observed results.
+
+### 14.2 Approved implementation decisions
+
+The production implementation will:
+
+- Accept a maze grid and a coordinate tuple.
+- Generate candidates in Up, Down, Left, Right order.
+- Validate the destination row before accessing its contents.
+- Validate the destination column against its row length.
+- Accept only open floor, start and goal markers.
+- Return a new list containing valid coordinate tuples.
+- Preserve the supplied maze.
+- Avoid hardcoded maze dimensions.
+- Avoid external dependencies.
+
+The approved interface assumes a valid current maze state.
+
+Malformed current-state validation is outside the
+authorized lesson scope.
+
+### 14.3 Verification status at prediction checkpoint
+
+Original explicit predictions: Preserved.
+Additional behavioral predictions: Established.
+Engineering implementation: Authorized.
+Functional execution: Pending.
+Observed results: Pending.
+
+
+### Lesson 7: Measured Engineering Results
+
+#### Execution Environment
+
+The existing repository maze loader was executed before
+implementation. It reported a maze with 13 rows and 12
+columns, start state (1, 1), and goal state (11, 10).
+
+The approved implementation was verified without modifying
+the maze, router, evaluator, or ticket datasets.
+
+#### Predicted Versus Actual Results
+
+All expected results were documented before functional
+execution. The following records were extracted from the
+retained terminal test evidence.
+
+| Test | Maze | Input state | Expected result | Actual result | Status |
+|---|---|---|---|---|---|
+| L07-A01 | Official maze | `(1, 1)` | `[(2, 1), (1, 2)]` | `[(2, 1), (1, 2)]` | PASS |
+| L07-A02 | Official maze | `(1, 2)` | `[(1, 1), (1, 3)]` | `[(1, 1), (1, 3)]` | PASS |
+| L07-A03 | Official maze | `(3, 3)` | `[(4, 3), (3, 4)]` | `[(4, 3), (3, 4)]` | PASS |
+| L07-A04 | Official maze | `(5, 8)` | `[(4, 8), (6, 8), (5, 7)]` | `[(4, 8), (6, 8), (5, 7)]` | PASS |
+| L07-A05 | Official maze | `(4, 1)` | `[(3, 1), (5, 1)]` | `[(3, 1), (5, 1)]` | PASS |
+| L07-A06 | Official maze | `(11, 10)` | `[(10, 10), (11, 9)]` | `[(10, 10), (11, 9)]` | PASS |
+| L07-B01 | Supplemental fixture | `(0, 0)` | `[(1, 0), (0, 1)]` | `[(1, 0), (0, 1)]` | PASS |
+| L07-B02 | Supplemental fixture | `(0, 1)` | `[(1, 1), (0, 0), (0, 2)]` | `[(1, 1), (0, 0), (0, 2)]` | PASS |
+| L07-B03 | Supplemental fixture | `(1, 0)` | `[(0, 0), (2, 0), (1, 1)]` | `[(0, 0), (2, 0), (1, 1)]` | PASS |
+| L07-B04 | Supplemental fixture | `(1, 1)` | `[(0, 1), (2, 1), (1, 0), (1, 2)]` | `[(0, 1), (2, 1), (1, 0), (1, 2)]` | PASS |
+| L07-B05 | Supplemental fixture | `(2, 2)` | `[(1, 2), (2, 1)]` | `[(1, 2), (2, 1)]` | PASS |
+| L07-C01 | Official maze | `(1, 1)` | `[(2, 1), (1, 2)]` | `[(2, 1), (1, 2)]` | PASS |
+| L07-C02 | Supplemental fixture | `(1, 1)` | `[(0, 1), (2, 1), (1, 0), (1, 2)]` | `[(0, 1), (2, 1), (1, 0), (1, 2)]` | PASS |
+| L07-C03 | Official maze | `(5, 8)` | `[(4, 8), (6, 8), (5, 7)]` | `[(4, 8), (6, 8), (5, 7)]` | PASS |
+| L07-C04 | Official maze | `(10, 10)` | `[(9, 10), (11, 10)]` | `[(9, 10), (11, 10)]` | PASS |
+
+#### Functional Verification Summary
+
+| Verification | Result |
+|---|---:|
+| Official maze and supplemental fixture tests | 15/15 PASS |
+| Existing ticket-router regression tests | 24/24 PASS |
+| Combined automated tests | 39/39 PASS |
+| Confirmed test predictions | 15/15 |
+| Disproved test predictions | 0 |
+| Observed execution exceptions | 0 |
+| Observed functional defects | 0 |
+
+#### Executed Test Commands
+
+    python3 -B maze.py
+    python3 -B -u -m unittest -v test_search
+    python3 -B -u -m unittest -v test_router
+
+#### Final Start-State Demonstration
+
+    neighbors(grid, (1, 1)) = [(2, 1), (1, 2)]
+
+| Direction | Candidate state | Observation |
+|---|---|---|
+| Up | (0, 1) | Wall; excluded |
+| Down | (2, 1) | Valid; returned first |
+| Left | (1, 0) | Wall; excluded |
+| Right | (1, 2) | Valid; returned second |
+
+The observed output matches the documented prediction.
+
+#### Boundary Verification
+
+The official maze has a completely walled outer perimeter.
+Consequently, a valid open state cannot occupy the outermost
+row or column of that maze.
+
+The supplemental three-by-three open grid was used to
+exercise negative and positive coordinate boundaries.
+
+The supplemental tests confirmed that out-of-bounds
+destinations are excluded and that negative Python indices
+cannot wrap around to the opposite side of the maze.
+
+The official maze was not modified to manufacture these
+boundary conditions.
+
+#### Implementation Contract and Limitations
+
+The neighbors function assumes that its supplied source
+state is a valid maze position.
+
+It returns directly reachable open destinations as a list
+of coordinate tuples, preserving Up, Down, Left, Right
+ordering.
+
+It accepts open floor, start, and goal cells as destinations.
+Walls and out-of-bounds destinations are excluded.
+
+The function does not perform a search or calculate a path.
+Those behaviors remain outside the scope of Lesson 7.
+
+#### Regression and Integrity Evidence
+
+All 24 existing router regression tests passed.
+
+The maze remained unchanged during neighbor generation.
+Repeated calls returned identical results.
+
+The implementation and test fingerprints remained
+unchanged throughout functional verification.
+
+No router changes, dataset changes, third-party dependencies,
+or later search algorithms were introduced.
+
+#### Retained Terminal Evidence
+
+Complete test output was preserved outside the repository
+in the Lesson 7 recovery evidence directory:
+
+    ai101-ticket-triage_recovery/lesson-07-states-moves/evidence/run.WjPIPs/
+
+Evidence files:
+
+- neighbor-tests.log
+- router-regression.log
+- start-state.log
+
+The engineering results confirm all fifteen documented
+functional test predictions.
+
+The independently authored conceptual explanations and
+hand-worked academic representations remain separate
+from these engineering verification records.
+
+#### Engineering Conclusion
+
+The required neighbors(maze, state) interface passed all
+approved functional checks.
+
+Existing project behavior was preserved.
+
+The implementation is ready for final owner review and
+controlled Git staging.
