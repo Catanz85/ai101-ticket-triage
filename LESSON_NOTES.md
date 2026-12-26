@@ -226,10 +226,6 @@ understanding the meaning behind the message.
 The implementation uses plain substring conditions
 and lowercase normalization.
 
-AI-assisted development was used for implementation,
-review, and documentation. I directed the workflow,
-executed the program, and reviewed the observed results.
-
 Individual held-out test tickets were not inspected
 or used to develop the routing rules.
 
