@@ -2770,3 +2770,550 @@ fingerprint manifest were retained outside the repository.
 
 No production corrections were required by the observed
 test and measurement results.
+
+# Lesson 9 — Depth-First Search and Comparing Searches
+
+## 1. Preimplementation engineering record
+
+Engineering reference: L09-PRE-001
+Baseline: d58422870e8a5bbf13e55eb463108a22f197990b
+Branch: my-work
+
+The following engineering design, manual trace and
+predictions were reviewed and authorized before DFS
+implementation or execution.
+
+Predictions are retained separately from measured results.
+Differences will be documented rather than retroactively
+changing the prediction record.
+
+## 2. Approved search architecture
+
+The existing bfs(maze) and neighbors(maze, state)
+implementations will remain unchanged.
+
+The proposed dfs(maze) implementation will:
+
+- Accept the existing (grid, start, goal) tuple.
+- Use an iterative Python list stack.
+- Initialize the frontier with the start state.
+- Add states using append().
+- Remove the newest state using pop().
+- Use neighbors(grid, state) without modification.
+- Preserve Up, Down, Left, Right enumeration.
+- Insert eligible neighbors in their returned order.
+- Mark states visited upon discovery.
+- Assign each non-start state its first parent.
+- Initialize the start parent to None.
+- Prevent repeated discovery and expansion.
+- Detect the goal upon removal.
+- Reconstruct the path through parent relationships.
+- Reverse the reconstructed path before returning it.
+- Return (path, explored, max_frontier).
+- Return (None, explored, max_frontier) upon exhaustion.
+
+No recursion, external dependencies, weighted search,
+heuristics or unrelated interface changes are planned.
+
+## 3. Controlled comparison and metric definitions
+
+BFS and DFS will use the same maze, starting state,
+goal state, neighbor function and measurement definitions.
+
+The primary experimental difference is FIFO versus
+LIFO frontier removal.
+
+A Python list supports stack behavior because append()
+adds an item to the end and pop() removes the last item.
+
+BFS processes the oldest pending state first.
+DFS processes the newest pending state first.
+
+Path length:
+The number of moves between consecutive path states.
+For a successful path, this equals len(path) - 1.
+
+Discovered:
+States registered as visited, including the start.
+
+Explored:
+States removed from the frontier, including the goal.
+Generated neighbors and pending frontier states do not
+count as explored.
+
+Expanded:
+Removed states for which neighbors are examined.
+The goal is counted as explored but is not expanded.
+
+Maximum frontier:
+The largest simultaneous frontier occupancy, measured
+after initialization and after each insertion.
+Removal cannot increase frontier occupancy.
+
+The maximum frontier is not the total number of
+insertions or the total memory used by the algorithm.
+
+## 4. Official maze baseline
+
+Fixture: L09-A01
+
+Maze dimensions: 13 rows by 12 columns.
+Start: (1, 1)
+Goal: (11, 10)
+Traversable cells: 67.
+
+Previously measured Lesson 8 BFS baseline:
+
+- Reachable: Yes
+- Path length: 21 moves
+- Path states: 22
+- Discovered: 56
+- Explored: 53
+- Expanded: 52
+- Maximum frontier: 4
+- Remaining frontier: 3
+
+These are historical BFS measurements.
+Both algorithms will be executed for the Lesson 9
+comparison.
+
+## 5. Official DFS preimplementation predictions
+
+Fixture: L09-A01
+
+At the start, the valid neighbors are:
+
+(2, 1), followed by (1, 2).
+
+BFS should remove (2, 1) next.
+DFS should remove (1, 2) next because it was added last.
+
+The predicted DFS branch selections are:
+
+| Junction | Pending alternative | Next removal |
+|---|---|---|
+| (1, 1) | (2, 1) | (1, 2) |
+| (5, 8) | (4, 8) | (6, 8) |
+| (9, 10) | (8, 10) | (10, 10) |
+
+The predicted movement sequence is:
+
+R3 D2 L1 D2 R5 D4 R2 D2
+
+Predicted DFS measurements:
+
+| Measurement | Prediction |
+|---|---:|
+| Reachable | Yes |
+| Path length | 21 |
+| Path states | 22 |
+| Discovered | 25 |
+| Explored | 22 |
+| Expanded | 21 |
+| Maximum frontier | 4 |
+| Remaining frontier | 3 |
+
+The predicted remaining stack, bottom to top:
+
+[(2, 1), (4, 8), (8, 10)]
+
+DFS is predicted to follow the successful branch without
+removing the three pending alternatives.
+
+Compared with the historical BFS measurements, DFS is
+predicted to explore 31 fewer states, approximately
+58.49 percent fewer, while returning the same path
+length and reaching the same peak frontier occupancy.
+
+This prediction does not establish a universal speed,
+memory or shortest-path advantage.
+
+DFS may reduce exploration while producing a longer
+path on another maze. The outcome depends on maze
+structure, branching and neighbor ordering.
+
+## 6. Controlled shortest-path counterexample
+
+Fixture: L09-B01
+
+A supplemental maze is proposed because the official
+maze is predicted to produce tied path lengths.
+
+Maze:
+
+    S..
+    .#.
+    G..
+
+Coordinate labels:
+
+    S B C
+    A # D
+    G F E
+
+| Label | Coordinate |
+|---|---|
+| S | (0, 0) |
+| A | (1, 0) |
+| B | (0, 1) |
+| C | (0, 2) |
+| D | (1, 2) |
+| E | (2, 2) |
+| F | (2, 1) |
+| G | (2, 0) |
+
+The same movement rules and neighbor order will
+be used by both algorithms.
+
+BFS is predicted to find:
+
+S -> A -> G
+
+DFS is predicted to find:
+
+S -> B -> C -> D -> E -> F -> G
+
+The longer DFS route is legal but is not shortest.
+
+## 7. Manual DFS trace before implementation
+
+Fixture: L09-B01
+
+Stack notation is bottom to top.
+The rightmost entry is removed first.
+Visited entries are cumulative.
+
+| Removed | Stack afterward | Visited afterward | New parent links |
+|---|---|---|---|
+| Initial | [S] | S | S:None |
+| S | [A,B] | S,A,B | A:S; B:S |
+| B | [A,C] | S,A,B,C | C:B |
+| C | [A,D] | S,A,B,C,D | D:C |
+| D | [A,E] | S,A,B,C,D,E | E:D |
+| E | [A,F] | S,A,B,C,D,E,F | F:E |
+| F | [A,G] | S,A,B,C,D,E,F,G | G:F |
+| G | [A] | S,A,B,C,D,E,F,G | Goal removed |
+
+State A is discovered before B but remains pending
+while DFS follows the most recently inserted branch.
+
+Parent reconstruction from the goal:
+
+G -> F -> E -> D -> C -> B -> S -> None
+
+Reversing the chain produces:
+
+S -> B -> C -> D -> E -> F -> G
+
+Predicted DFS stack sizes after initialization and
+each complete removal/processing iteration:
+
+[1, 2, 2, 2, 2, 2, 2, 1]
+
+Predicted comparison:
+
+| Measurement | BFS | DFS |
+|---|---:|---:|
+| Path length | 2 | 6 |
+| Path states | 3 | 7 |
+| Discovered | 5 | 8 |
+| Explored | 4 | 7 |
+| Expanded | 3 | 6 |
+| Maximum frontier | 2 | 2 |
+| Remaining frontier | 1 | 1 |
+
+These are manual predictions, not execution results.
+
+## 8. Expected interpretation
+
+BFS examines states in increasing distance from the
+start when every move has equal cost. Its first goal
+removal therefore provides a shortest path.
+
+DFS follows the newest pending branch without requiring
+that branch to have the smallest distance from the start.
+
+Visited tracking prevents repeated expansion in cycles.
+First-discovery parent links allow a valid route to be
+reconstructed without overwriting earlier discoveries.
+
+BFS is preferred when shortest path length is required
+and every move has equal cost.
+
+DFS may be appropriate when any valid route is acceptable
+and frontier memory is a stronger constraint, provided
+the actual search structure supports that choice.
+
+A smaller explored count does not necessarily imply a
+shorter path, lower peak frontier occupancy, lower total
+memory consumption or faster execution.
+
+One maze cannot establish universal superiority.
+
+## 9. Planned validation
+
+Twelve dedicated DFS test methods are proposed:
+
+1. Official maze reachability.
+2. Correct start and goal.
+3. Legal consecutive transitions.
+4. Compatible return structure.
+5. Unreachable goal and frontier exhaustion.
+6. Start equals goal.
+7. Cycles and repeated expansion prevention.
+8. Deterministic LIFO behavior.
+9. Parent-chain validity.
+10. Non-shortest-path counterexample.
+11. Input preservation.
+12. Repeated execution consistency.
+
+Existing static regression inventory:
+
+- Router: 24
+- Neighbors: 15
+- BFS: 15
+- Proposed DFS: 12
+- Projected total: 66
+
+The complete regression suite will be executed after
+implementation. Search comparisons and independent
+path legality checks will use the production functions.
+
+Supplemental validation will check removal behavior,
+frontier occupancy and repeated expansion without
+changing the public search interface.
+
+Predicted official metrics will not be hard-coded into
+the production algorithm.
+
+## 10. Change control and execution hold
+
+Authorized implementation scope:
+
+- search.py
+- test_search.py
+- RESULTS.md
+
+The existing BFS implementation, neighbor implementation,
+maze loader, official fixture, router and prior tests
+will be preserved.
+
+The original documentation and protected source files
+have an external recovery checkpoint.
+
+DFS implementation, execution, measured results,
+staging, commit and remote delivery remain separate
+engineering operations.
+
+End of preimplementation prediction record.
+
+## 11. Measured search results
+
+Engineering reference: L09-VAL-001
+
+The following results were measured after the
+preimplementation prediction record was frozen.
+Both production algorithms used the same official
+maze, movement rules and neighbor enumeration.
+
+    bfs | maze | path 21, explored 53, max frontier 4
+    dfs | maze | path 21, explored 22, max frontier 4
+
+| Measurement | BFS | DFS |
+|---|---:|---:|
+| Moves | 21 | 21 |
+| Path states | 22 | 22 |
+| Discovered | 56 | 25 |
+| Explored | 53 | 22 |
+| Expanded | 52 | 21 |
+| Maximum frontier | 4 | 4 |
+| Legal moves verified | 21 | 21 |
+| Remaining frontier | 3 | 3 |
+
+## 12. Official path verification
+
+Both algorithms returned the following identical path:
+
+    (1, 1) -> (1, 2) -> (1, 3) -> (1, 4) -> (2, 4)
+    (3, 4) -> (3, 3) -> (4, 3) -> (5, 3) -> (5, 4)
+    (5, 5) -> (5, 6) -> (5, 7) -> (5, 8) -> (6, 8)
+    (7, 8) -> (8, 8) -> (9, 8) -> (9, 9) -> (9, 10)
+    (10, 10) -> (11, 10)
+
+Movement sequence:
+
+    R3 D2 L1 D2 R5 D4 R2 D2
+
+The route starts at (1, 1) and ends at (11, 10).
+All 22 coordinates are traversable and in bounds.
+Each of the 21 transitions moves exactly one cell
+horizontally or vertically without entering a wall.
+No coordinates are repeated or skipped.
+Each transition agrees with the recorded parent link.
+
+Remaining BFS queue, front to back:
+
+    [(11, 3), (1, 9), (6, 10)]
+
+Remaining DFS stack, bottom to top:
+
+    [(2, 1), (4, 8), (8, 10)]
+
+## 13. Comparative interpretation
+
+DFS explored 31 fewer states, a 58.49% reduction
+relative to BFS on the official maze.
+
+BFS removes the oldest pending state using FIFO.
+It explores increasing distance layers, including
+competing branches before reaching the goal.
+
+DFS removes the newest pending state using LIFO.
+The natural Up, Down, Left, Right insertion order
+caused DFS to select the successful branch at each
+important junction in this maze.
+
+DFS reached the goal without removing any state
+outside its final solution path. Three alternative
+states remained on the stack when it terminated.
+
+Both searches reached a maximum frontier of four.
+The lower explored count therefore did not produce
+a lower peak frontier on this fixture.
+
+Explored measures cumulative removals. Maximum
+frontier measures simultaneous pending states.
+Neither metric alone measures elapsed runtime or
+total memory consumption. The visited set and
+parent dictionary also consume memory.
+
+## 14. Supplemental fixture measurements
+
+| Fixture | Search | Moves | Explored | Peak |
+|---|---|---:|---:|---:|
+| Counterexample | BFS | 2 | 4 | 2 |
+| Counterexample | DFS | 6 | 7 | 2 |
+| Unreachable | BFS | None | 4 | 2 |
+| Unreachable | DFS | None | 4 | 2 |
+| Start equals goal | BFS | 0 | 1 | 1 |
+| Start equals goal | DFS | 0 | 1 | 1 |
+| Cyclic | BFS | 4 | 9 | 3 |
+| Cyclic | DFS | 4 | 5 | 3 |
+
+### Controlled counterexample
+
+BFS returned path:
+
+    [(0, 0), (1, 0), (2, 0)]
+
+DFS returned path:
+
+    [(0, 0), (0, 1), (0, 2), (1, 2), (2, 2), (2, 1), (2, 0)]
+
+BFS found the two-move route directly down the
+left side. DFS followed the longer branch around
+the central wall and required six moves.
+
+Both routes were legal, but DFS returned a route
+three times as long as the BFS route.
+Both reached a maximum frontier of two.
+
+The observed DFS removal sequence was:
+
+    [(0, 0), (0, 1), (0, 2), (1, 2), (2, 2), (2, 1), (2, 0)]
+
+The remaining stack contained:
+
+    [(1, 0)]
+
+This agrees with the registered manual trace.
+The initially discovered downward alternative
+remained pending while DFS followed the newer branch.
+
+### Boundary and cycle behavior
+
+Both searches exhausted all four accessible states
+on the unreachable fixture and returned None.
+
+When the start equaled the goal, both returned
+a one-coordinate path, zero moves, one explored
+state and a maximum frontier of one.
+Neither algorithm expanded the goal.
+
+On the cyclic fixture, both returned legal
+four-move paths without repeated expansion.
+BFS explored nine states and DFS explored five.
+Both reached a peak frontier of three.
+
+## 15. Prediction reconciliation
+
+All twelve primary metric comparisons matched.
+These include three previously established official
+BFS baseline measurements and nine prospective
+measurements across the other three comparisons.
+
+The predicted DFS official route, discovery count,
+expansion count and remaining stack also matched.
+The controlled counterexample produced the
+predicted paths and manual DFS removal order.
+
+No prediction corrections were necessary.
+The original preimplementation record is preserved.
+
+## 16. Search strategy selection
+
+BFS is the appropriate choice when the shortest
+path is required and all movements have equal cost.
+Its FIFO ordering processes shorter distance layers
+before longer ones.
+
+DFS can find a valid path without guaranteeing
+the shortest one. It may be useful when any valid
+route is acceptable and the search structure favors
+deep exploration with a manageable pending frontier.
+
+DFS does not universally guarantee a smaller
+frontier, fewer explored states or lower memory use.
+Changing the neighbor order can change which
+branch DFS follows first and the path it returns.
+
+A shorter path does not necessarily require fewer
+explored states. Fewer explored states do not
+independently establish better overall performance.
+
+The official maze and counterexample demonstrate
+why strategy selection must consider the actual
+objective rather than relying on one favorable run.
+
+## 17. Automated validation
+
+Dedicated DFS command:
+
+    python3 -B -m unittest test_search.TestDFS
+
+Result: 12 tests passed.
+
+Complete regression command:
+
+    python3 -B -m unittest discover
+
+Result: 66 tests passed.
+
+Regression inventory:
+
+- Router: 24
+- Neighbors: 15
+- BFS: 15
+- DFS: 12
+
+External runtime observation evaluated five
+fixtures with both production search functions.
+Observed and uninstrumented returns agreed.
+
+Validation covered FIFO and LIFO operations,
+discovery uniqueness, removal order, expansion
+accounting, parent relationships, path legality,
+frontier measurements and input preservation.
+
+All three runtime commands returned exit code zero.
+No production changes were required after validation.
