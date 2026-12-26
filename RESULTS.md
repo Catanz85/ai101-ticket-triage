@@ -3317,3 +3317,217 @@ frontier measurements and input preservation.
 
 All three runtime commands returned exit code zero.
 No production changes were required after validation.
+
+# Lesson 10 - Finding Where Rules Break
+
+## 1. Frozen baseline and evaluation boundary
+
+Frozen repository commit: `30a1070f06d4e93ad450c0387225fe2a9b8ce391`
+
+Router provenance: `8ee9511ec8edd6d95c499bce8cd60d6354d4f7d9`
+
+Router Git blob: `558afeed16ca3106659e786978fd9b94c43d23b2`
+
+Branch: `my-work`
+
+I established the committed baseline before diagnosing individual
+errors. The working repository was clean. The router, evaluator,
+ticket loader and evaluation inputs matched the Lesson 6 reference.
+
+The 240 build tickets are the development split. The existing evaluator
+uses their label distribution to identify the majority category.
+I used the 60 held-out tickets for measurement and diagnosis only.
+I did not change rules, thresholds, priority or preprocessing, and
+I did not use held-out results to select another classifier version.
+
+## 2. Official held-out evaluation
+
+Command: `python3 -B evaluate.py --test`
+
+| Predictor | Correct | Incorrect | Total | Accuracy |
+|---|---:|---:|---:|---:|
+| Frozen router | 20 | 40 | 60 | 33.33% |
+| Build-majority baseline | 20 | 40 | 60 | 33.33% |
+
+The build split contained 80 technical, 68 billing, 60 account
+and 32 other tickets. Technical was the build-majority category.
+
+Both predictors achieved 20/60 correct. The difference in aggregate
+accuracy was zero percentage points. They did not necessarily make
+the same decisions: the majority predictor always returned technical,
+whereas the router returned four distinct categories.
+
+## 3. Category performance
+
+| Expected category | Correct | Incorrect | Total | Recall |
+|---|---:|---:|---:|---:|
+| account | 4 | 11 | 15 | 26.67% |
+| billing | 7 | 10 | 17 | 41.18% |
+| technical | 1 | 19 | 20 | 5.00% |
+| other | 8 | 0 | 8 | 100.00% |
+| **Total** | **20** | **40** | **60** | **33.33%** |
+
+All 12 explicit non-other predictions were correct on this split.
+However, the router recognized only 12 of the 52 tickets whose
+expected category was not other. This indicates limited coverage
+despite accurate explicit matches in this particular evaluation.
+
+The router returned other 48 times. Eight of those predictions were
+correct and 40 were incorrect. The other category therefore had
+100% recall but only 16.67% precision on the held-out data.
+
+Technical had the lowest recall: 1/20, or 5.00%. Customers frequently
+described observable behavior rather than using the specific technical
+vocabulary recognized by the router.
+
+## 4. Primary cause analysis
+
+Every incorrect prediction followed other_default. None resulted
+from an explicit category rule producing the wrong category.
+That common execution mechanism does not establish a single
+underlying reason for every error.
+
+| Primary cause | Count | Share of errors |
+|---|---:|---:|
+| C01 - Missing keyword | 9 | 22.50% |
+| C02 - Word-form mismatch | 1 | 2.50% |
+| C03 - Unexpected wording | 18 | 45.00% |
+| C04 - Abbreviation or shorthand | 3 | 7.50% |
+| C05 - Ambiguous wording | 4 | 10.00% |
+| C06 - Insufficient context | 4 | 10.00% |
+| C07 - Contextual keyword ambiguity | 1 | 2.50% |
+| **Total** | **40** | **100.00%** |
+
+Unexpected wording was the largest assigned group at 18/40.
+For example, T025 described repeated closing rather than using
+a recognized crash term. T266 illustrates a different limitation:
+the plural accounts does not match the whole-word keyword account.
+
+T126 demonstrates a contextual limitation. Code was present, but
+the frozen verification condition required text or factor.
+T140 illustrates missing context because the message does not
+identify what will not open.
+
+The complete one-to-one investigation appears in ERRORS.md.
+
+## 5. Fixability assessment
+
+| Expected category | Misses | F01 | F02 |
+|---|---:|---:|---:|
+| Account | 11 | 7 | 4 |
+| Billing | 10 | 8 | 2 |
+| Technical | 19 | 15 | 4 |
+| **Total** | **40** | **30** | **10** |
+
+I judged 30 of the 40 misses (75%) plausibly fixable by another
+reasonable rule because their wording contained potentially useful
+category-specific evidence. I judged 10 (25%) unlikely to be solved
+reliably through written rules because of ambiguity, missing context
+or substantial overlap between reasonable interpretations.
+
+These are judgments, not measured corrections. For example, T277
+suggests subscription cancellation, but cancellation alone would
+not identify a category reliably. T185 could involve authentication
+or an unrelated Google feature. Reasonable reviewers may disagree
+about borderline tickets.
+
+I did not implement or evaluate any additional rule. The assessment
+does not establish that 30 more predictions would become correct,
+that existing successes would be preserved or that any improvement
+would generalize to unseen tickets.
+
+## 6. Existing maze search validation
+
+I validated the existing breadth-first search without replacing
+the search algorithm, state representation or neighbor function.
+The official maze contains 13 rows and 12 columns. A state is a
+zero-based (row, column) coordinate. Each legal orthogonal move
+has equal cost. Walls are not traversable.
+
+- Start: `(1, 1)`
+- Goal: `(11, 10)`
+- Path coordinates: 22
+- Path moves: 21
+- Discovered states: 56
+- Explored states: 53
+- Maximum frontier: 4
+- States remaining in frontier: 3
+
+### Returned path
+
+    (1, 1) -> (1, 2) -> (1, 3) -> (1, 4) -> (2, 4) ->
+    (3, 4) -> (3, 3) -> (4, 3) -> (5, 3) -> (5, 4) ->
+    (5, 5) -> (5, 6) -> (5, 7) -> (5, 8) -> (6, 8) ->
+    (7, 8) -> (8, 8) -> (9, 8) -> (9, 9) -> (9, 10) ->
+    (10, 10) -> (11, 10)
+
+### Path validity
+
+The first and last coordinates matched the start and goal.
+All 22 coordinates were inside the grid and on traversable cells.
+Every one of the 21 consecutive transitions had Manhattan distance
+one and appeared in the existing neighbor function. No coordinate
+was repeated. The returned path followed the recorded first-discovery
+parent links. The input maze remained unchanged.
+
+### Why this is a shortest path
+
+A legal path is not necessarily a shortest path. Validity establishes
+that the moves are permitted; shortest-path reasoning must also
+exclude a solution with fewer moves.
+
+The existing BFS uses a FIFO queue and marks states when discovered.
+With complete legal neighbor generation and equal movement costs,
+the queue processes states in nondecreasing distance from the start.
+A state's first discovery therefore records a shortest route to it.
+
+I observed the existing execution without replacing its search logic.
+The traced and untraced calls returned identical results. The recorded
+removal depths never decreased, and the goal was removed at depth 21.
+A route requiring fewer than 21 moves would have placed the goal
+at a shallower depth before this removal. No such route exists
+under the defined movement model.
+
+The three remaining frontier states do not invalidate the result.
+BFS need not exhaust all reachable states before returning a shortest
+path to the goal. This does not prove that the shortest path is unique.
+
+## 7. Rules, search and representation limitations
+
+Written routing rules make decisions through explicit vocabulary
+and conditions. They are inspectable and predictable, but they do
+not automatically understand alternative wording or missing context.
+A correct implementation can still classify poorly when its
+representation excludes important distinctions.
+
+Search instead explores transitions within a defined state space.
+In this maze, equal-cost BFS supplies a shortest-path guarantee
+because the states, legal moves and goal are precisely defined.
+DFS may find a legal path without guaranteeing the fewest moves.
+
+Both approaches depend on their representations. Incorrect wall
+handling, omitted legal moves or an incorrect goal would make a
+search result unreliable for the intended maze. A shortest route
+in an incorrect model need not solve the intended problem.
+Unequal movement costs would also invalidate the inference that
+the fewest moves necessarily provide the lowest total cost.
+
+## 8. Verification and conclusions
+
+Regression command: `python3 -B -m unittest discover -b`
+
+All 66 existing tests passed before documentation generation.
+All 40 observed misses were reconciled against their original IDs,
+text, labels and execution traces. Cause and fixability totals
+each reconcile to 40, and 20 correct plus 40 incorrect equals 60.
+
+The frozen router tied the majority baseline on this held-out split.
+The observed failures were dominated by fallback behavior, especially
+for technical tickets. The results support a coverage limitation,
+not a conclusion that rule-based systems always perform poorly.
+
+This investigation evaluated one frozen router on 60 held-out tickets.
+It does not establish performance on future populations, prove the
+assigned interpretations are uniquely correct or establish that a
+learned classifier would perform better. No learned system was
+implemented or compared during this challenge.
