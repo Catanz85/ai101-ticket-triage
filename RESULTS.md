@@ -1930,3 +1930,843 @@ Existing project behavior was preserved.
 
 The implementation is ready for final owner review and
 controlled Git staging.
+
+
+---
+
+# Lesson 8 — Breadth-First Search
+
+## 1. Pre-implementation engineering record
+
+Course: AI101
+Unit: 02
+Lesson: 08
+Date: 2026-12-26
+Repository: ai101-ticket-triage
+Branch: my-work
+Course version: v1.0
+Baseline: b133f02f91ec89eac6d6ff5bca770fa97578eca7
+Engineering reference: L08-PRE-001
+
+The external AI engineering agent proposed the design and
+predictions below. The engineering owner reviewed and
+authorized them before implementation.
+
+No BFS implementation or BFS execution was used to establish
+these predictions.
+
+## 2. Repository inspection and contract clarification
+
+Inspection established that the original v1.0 repository
+did not contain search.py.
+
+The existing search.py was created during Lesson 7 and
+contains the following interface:
+
+    neighbors(maze, state)
+
+The existing maze loader returns:
+
+    (grid, start, goal)
+
+No existing BFS return contract was identified during
+the repository interface inspection.
+
+The proposed BFS contract was submitted to Maestro for
+clarification and approved before implementation.
+
+The existing neighbors() function and maze loader will
+remain unchanged.
+
+## 3. Approved BFS contract
+
+Required function:
+
+    bfs(maze)
+
+Input:
+
+    (grid, start, goal)
+
+Return:
+
+    (path, explored, max_frontier)
+
+A reachable path will contain an ordered list of coordinate
+tuples beginning at the start and ending at the goal.
+
+An unreachable search will return:
+
+    (None, explored, max_frontier)
+
+Path length will measure moves rather than coordinates:
+
+    len(path) - 1
+
+The start and goal are included in a successful path.
+
+## 4. Proposed engineering design
+
+The implementation will use Python standard-library
+components only.
+
+| Component | Proposed responsibility |
+|---|---|
+| collections.deque | FIFO frontier |
+| Visited set | Prevent duplicate discovery |
+| Parent dictionary | Record first discovery relationships |
+| Explored counter | Count states removed from the frontier |
+| Maximum frontier | Record the largest observed queue |
+| Existing neighbors() | Supply valid ordered moves |
+
+The initial frontier will contain the start state.
+
+The start will be recorded as visited immediately and
+will have no predecessor.
+
+Newly discovered states will be recorded as visited before
+they can be enqueued again.
+
+Parent relationships will be established on first discovery
+and will not be overwritten.
+
+The goal will count as explored when removed from the queue.
+The goal will not be expanded.
+
+The initial frontier size of one will be included in
+maximum-frontier measurement.
+
+Path reconstruction will follow parent relationships from
+the goal to the start and reverse the collected sequence.
+
+## 5. Official maze observations
+
+| Property | Value |
+|---|---|
+| Rows | 13 |
+| Columns | 12 |
+| Start | (1, 1) |
+| Goal | (11, 10) |
+| Coordinate indexing | Zero-based |
+| Movement cost | One per valid move |
+| Neighbor order | Up, Down, Left, Right |
+
+The existing repository maze and movement interface will
+not be modified.
+
+## 6. Pre-execution predictions
+
+All measurements in this section are predictions.
+They are not observed execution results.
+
+### L08-A01 — Official repository maze
+
+| Measurement | Prediction |
+|---|---|
+| Reachable | Yes |
+| Path length | 21 moves |
+| Path coordinates | 22 |
+| Explored states | 51 |
+| Maximum frontier | 3 |
+
+Expected initial exploration order:
+
+    (1, 1)
+    (2, 1)
+    (1, 2)
+
+Subsequent exploration should proceed in increasing
+movement distance using FIFO ordering.
+
+Predicted route:
+
+| Direction | Moves | Destination |
+|---|---:|---|
+| Right | 3 | (1, 4) |
+| Down | 2 | (3, 4) |
+| Left | 1 | (3, 3) |
+| Down | 2 | (5, 3) |
+| Right | 5 | (5, 8) |
+| Down | 4 | (9, 8) |
+| Right | 2 | (9, 10) |
+| Down | 2 | (11, 10) |
+
+The exploration count and maximum frontier are manual
+engineering estimates and require execution verification.
+
+### L08-B01 — Unreachable goal
+
+Supplemental grid:
+
+    S.#
+    ..#
+    ##G
+
+Start: (0, 0)
+Goal: (2, 2)
+
+| Measurement | Prediction |
+|---|---|
+| Reachable | No |
+| Path | None |
+| Explored states | 4 |
+| Maximum frontier | 2 |
+| Final frontier | Empty |
+
+The search should terminate after processing all four
+reachable states.
+
+No invalid parent chain should be reconstructed.
+
+### L08-B02 — Narrow corridor
+
+Supplemental grid:
+
+    S...G
+
+Start: (0, 0)
+Goal: (0, 4)
+
+| Measurement | Prediction |
+|---|---|
+| Reachable | Yes |
+| Path length | 4 |
+| Explored states | 5 |
+| Maximum frontier | 1 |
+
+Only one undiscovered forward destination should remain
+available at each intermediate position.
+
+### L08-B03 — Cycles and multiple routes
+
+Supplemental grid:
+
+    S..
+    ...
+    ..G
+
+Start: (0, 0)
+Goal: (2, 2)
+
+| Measurement | Prediction |
+|---|---|
+| Reachable | Yes |
+| Path length | 4 |
+| Explored states | 9 |
+| Maximum frontier | 3 |
+
+Predicted deterministic path:
+
+    (0, 0)
+    (1, 0)
+    (2, 0)
+    (2, 1)
+    (2, 2)
+
+The existing neighbor ordering should cause downward
+movement to be considered before rightward movement
+when both are available from the initial state.
+
+Multiple incoming routes should not cause duplicate
+frontier entries or overwritten parent relationships.
+
+### L08-B04 — Start equals goal
+
+Supplemental grid:
+
+    S
+
+Start: (0, 0)
+Goal: (0, 0)
+
+The start and goal coordinates will be supplied directly
+through the approved tuple interface.
+
+| Measurement | Prediction |
+|---|---|
+| Reachable | Yes |
+| Path | [(0, 0)] |
+| Path length | 0 |
+| Explored states | 1 |
+| Maximum frontier | 1 |
+
+No neighbor expansion should be required.
+
+### L08-B05 — Adjacent goal with pending states
+
+Supplemental grid:
+
+    SG
+    ..
+
+Start: (0, 0)
+Goal: (0, 1)
+
+| Measurement | Prediction |
+|---|---|
+| Reachable | Yes |
+| Path length | 1 |
+| Explored states | 3 |
+| Maximum frontier | 2 |
+
+Predicted exploration order:
+
+    (0, 0)
+    (1, 0)
+    (0, 1)
+
+The goal should be discovered during the initial expansion
+but should not terminate the search until removed from
+the FIFO frontier.
+
+## 7. Anticipated engineering defects
+
+The verification process will account for:
+
+- Incorrect FIFO ordering.
+- Duplicate frontier entries.
+- Delayed visited-state registration.
+- Overwritten parent relationships.
+- Incorrect path reversal.
+- Incorrect path-length measurement.
+- Premature termination upon goal discovery.
+- Failure to count the goal as explored.
+- Incorrect maximum-frontier measurement.
+- Failure to terminate on unreachable goals.
+- Accidental maze mutation.
+- Modification of existing neighbor behavior.
+
+Execution errors and algorithmic logic defects will be
+classified separately if encountered.
+
+## 8. Planned verification
+
+The verification process will include:
+
+- Official repository maze verification.
+- Path endpoint and consecutive-move validation.
+- Unreachable-goal behavior.
+- Narrow-corridor behavior.
+- Cyclic and multiple-route behavior.
+- Deterministic parent selection.
+- Identical start and goal.
+- Goal removal versus discovery.
+- Input preservation.
+- Repeatability.
+- Existing 15 neighbor regression tests.
+- Existing 24 router regression tests.
+- Complete automated test discovery.
+- Prediction and observation reconciliation.
+
+A small-maze exploration trace will document the frontier,
+visited states, parent relationships, goal processing
+and reconstructed path.
+
+The shortest-path explanation will be limited to the
+approved equal-cost movement assumption.
+
+## 9. Change control
+
+Proposed authorized implementation files:
+
+- search.py
+- test_search.py
+- RESULTS.md
+
+All existing supporting interfaces, datasets and unrelated
+coursework will remain unchanged.
+
+No third-party dependencies or alternative search
+algorithms will be introduced.
+
+Original predictions will be preserved.
+
+Any differences between predicted and measured outcomes
+will be documented and investigated rather than silently
+corrected.
+
+## 10. Pre-implementation checkpoint
+
+Engineering design: Approved.
+Interface clarification: Approved by Maestro.
+Prediction record: Registered.
+BFS implementation: Not performed at this checkpoint.
+BFS execution: Not performed at this checkpoint.
+Measured results: Pending.
+
+
+## 11. Measured BFS execution results
+
+Execution environment: Python 3.13.5.
+
+The production implementation was executed against the
+official repository maze and five supplemental fixtures.
+The original pre-implementation predictions above have
+been retained without modification.
+
+### Required measured result
+
+```text
+bfs | maze | path 21, explored 53, max frontier 4
+```
+
+### Prediction and measurement comparison
+
+| Fixture | Predicted (moves, explored, peak) | Actual (moves, explored, peak) | Reachable |
+|---|---|---|---|
+| L08-A01 OFFICIAL MAZE | `(21, 51, 3)` | `(21, 53, 4)` | True |
+| L08-B01 UNREACHABLE | `(None, 4, 2)` | `(None, 4, 2)` | False |
+| L08-B02 CORRIDOR | `(4, 5, 1)` | `(4, 5, 1)` | True |
+| L08-B03 CYCLIC MAZE | `(4, 9, 3)` | `(4, 9, 3)` | True |
+| L08-B04 START EQUALS GOAL | `(0, 1, 1)` | `(0, 1, 1)` | True |
+| L08-B05 ADJACENT GOAL | `(1, 3, 2)` | `(1, 3, 2)` | True |
+
+Six fixtures were verified. Sixteen of eighteen individual
+predicted measurements matched the observed measurements.
+The two differences were confined to the official maze.
+
+## 12. Actual returned paths
+
+### L08-A01 OFFICIAL MAZE
+
+- Reachable: True
+- Moves: 21
+- Explored states: 53
+- Maximum frontier: 4
+
+```text
+[(1, 1), (1, 2), (1, 3), (1, 4), (2, 4), (3, 4), (3, 3), (4, 3), (5, 3), (5, 4), (5, 5), (5, 6), (5, 7), (5, 8), (6, 8), (7, 8), (8, 8), (9, 8), (9, 9), (9, 10), (10, 10), (11, 10)]
+```
+
+### L08-B01 UNREACHABLE
+
+- Reachable: False
+- Moves: None
+- Explored states: 4
+- Maximum frontier: 2
+
+```text
+None
+```
+
+### L08-B02 CORRIDOR
+
+- Reachable: True
+- Moves: 4
+- Explored states: 5
+- Maximum frontier: 1
+
+```text
+[(0, 0), (0, 1), (0, 2), (0, 3), (0, 4)]
+```
+
+### L08-B03 CYCLIC MAZE
+
+- Reachable: True
+- Moves: 4
+- Explored states: 9
+- Maximum frontier: 3
+
+```text
+[(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)]
+```
+
+### L08-B04 START EQUALS GOAL
+
+- Reachable: True
+- Moves: 0
+- Explored states: 1
+- Maximum frontier: 1
+
+```text
+[(0, 0)]
+```
+
+### L08-B05 ADJACENT GOAL
+
+- Reachable: True
+- Moves: 1
+- Explored states: 3
+- Maximum frontier: 2
+
+```text
+[(0, 0), (0, 1)]
+```
+
+### Official maze path overlay
+
+The asterisk represents a path coordinate other than
+the start or goal. Walls and unused cells retain their
+original representation.
+
+```text
+############
+#S***#.....#
+#.##*#.###.#
+#.#**#...#.#
+#.#*####.#.#
+#.#******#.#
+#.######*#.#
+#......#*#.#
+######.#*#.#
+#......#***#
+#.########*#
+#.........G#
+############
+```
+
+The official route contains 22 coordinates and 21 moves.
+All consecutive coordinates passed the existing neighbors
+check and the single-cell Manhattan distance check.
+The path begins at (1, 1) and ends at (11, 10).
+
+## 13. Runtime state accounting
+
+| Measurement | Observed value |
+|---|---:|
+| Discovered states | 56 |
+| Removed / explored states | 53 |
+| Expanded states | 52 |
+| Maximum frontier | 4 |
+| Remaining frontier | 3 |
+
+Remaining FIFO states: `[(11, 3), (1, 9), (6, 10)]`
+
+The observed counts reconcile as follows:
+
+```text
+56 discovered = 53 removed + 3 remaining
+53 removed = 52 expanded + 1 goal
+```
+
+A discovered state has been registered as visited and
+placed in the queue. An explored state has been removed
+from the queue. The goal is counted as explored but is
+not expanded because the search terminates at removal.
+
+### Recorded official removal order
+
+```text
+[(1, 1), (2, 1), (1, 2), (3, 1), (1, 3), (4, 1), (1, 4), (5, 1), (2, 4), (6, 1), (3, 4), (7, 1), (3, 3), (7, 2), (4, 3), (7, 3), (5, 3), (7, 4), (5, 4), (7, 5), (5, 5), (7, 6), (5, 6), (8, 6), (5, 7), (9, 6), (5, 8), (9, 5), (4, 8), (6, 8), (9, 4), (3, 8), (7, 8), (9, 3), (3, 7), (8, 8), (9, 2), (3, 6), (9, 8), (9, 1), (2, 6), (9, 9), (10, 1), (1, 6), (9, 10), (11, 1), (1, 7), (8, 10), (10, 10), (11, 2), (1, 8), (7, 10), (11, 10)]
+```
+
+### Recorded official discovery order
+
+```text
+[(1, 1), (2, 1), (1, 2), (3, 1), (1, 3), (4, 1), (1, 4), (5, 1), (2, 4), (6, 1), (3, 4), (7, 1), (3, 3), (7, 2), (4, 3), (7, 3), (5, 3), (7, 4), (5, 4), (7, 5), (5, 5), (7, 6), (5, 6), (8, 6), (5, 7), (9, 6), (5, 8), (9, 5), (4, 8), (6, 8), (9, 4), (3, 8), (7, 8), (9, 3), (3, 7), (8, 8), (9, 2), (3, 6), (9, 8), (9, 1), (2, 6), (9, 9), (10, 1), (1, 6), (9, 10), (11, 1), (1, 7), (8, 10), (10, 10), (11, 2), (1, 8), (7, 10), (11, 10), (11, 3), (1, 9), (6, 10)]
+```
+
+## 14. Prediction discrepancy investigation
+
+### L08-DIS-001: Explored states
+
+- Predicted: 51
+- Observed: 53
+- Difference: +2
+- Classification: Pre-execution prediction error
+- Disposition: Resolved; no production correction required
+
+The manual estimate understated the number of states
+removed before and including the goal. BFS processes
+competing branches in FIFO order rather than following
+only the final solution path.
+
+The runtime observer recorded 53 removals, including the
+goal. The production counter returned the same value.
+There were no duplicate removals.
+
+### L08-DIS-002: Maximum frontier
+
+- Predicted: 3
+- Observed: 4
+- Difference: +1
+- Classification: Pre-execution prediction error
+- Disposition: Resolved; no production correction required
+
+The manual estimate understated the number of competing
+states waiting in the FIFO frontier simultaneously.
+The runtime observer measured a peak of four, matching
+the production measurement.
+
+The original intermediate manual calculations were not
+recorded, so the exact arithmetic step responsible for
+either estimation difference cannot be established.
+
+Neither difference represented a failed automated test,
+syntax error, import error, runtime exception or observed
+production logic defect. The original predictions were
+not adjusted retrospectively.
+
+## 15. Breadth-first search execution trace
+
+The supplemental cyclic fixture uses the following grid:
+
+```text
+S..
+...
+..G
+```
+
+The following trace was captured while executing the
+production BFS function with temporary queue and neighbor
+observers. No separate search implementation was used.
+
+Discovery records and parent relationships are derived
+from observed queue operations. They are not direct
+access to private local variables inside bfs().
+
+The queue is shown in FIFO order, with the next state
+to be removed on the left.
+
+```text
+Event 00: INITIAL
+State: None
+Frontier: [(0, 0)]
+Discovered: [(0, 0)]
+Observed parent links: {(0, 0): None}
+
+Event 01: REMOVE
+State: (0, 0)
+Frontier: []
+Discovered: [(0, 0)]
+Observed parent links: {(0, 0): None}
+
+Event 02: DISCOVER
+State: (1, 0)
+Frontier: [(1, 0)]
+Discovered: [(0, 0), (1, 0)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0)}
+
+Event 03: DISCOVER
+State: (0, 1)
+Frontier: [(1, 0), (0, 1)]
+Discovered: [(0, 0), (1, 0), (0, 1)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0)}
+
+Event 04: REMOVE
+State: (1, 0)
+Frontier: [(0, 1)]
+Discovered: [(0, 0), (1, 0), (0, 1)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0)}
+
+Event 05: DISCOVER
+State: (2, 0)
+Frontier: [(0, 1), (2, 0)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0)}
+
+Event 06: DISCOVER
+State: (1, 1)
+Frontier: [(0, 1), (2, 0), (1, 1)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0)}
+
+Event 07: REMOVE
+State: (0, 1)
+Frontier: [(2, 0), (1, 1)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0)}
+
+Event 08: DISCOVER
+State: (0, 2)
+Frontier: [(2, 0), (1, 1), (0, 2)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0), (0, 2): (0, 1)}
+
+Event 09: REMOVE
+State: (2, 0)
+Frontier: [(1, 1), (0, 2)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0), (0, 2): (0, 1)}
+
+Event 10: DISCOVER
+State: (2, 1)
+Frontier: [(1, 1), (0, 2), (2, 1)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (2, 1)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0), (0, 2): (0, 1), (2, 1): (2, 0)}
+
+Event 11: REMOVE
+State: (1, 1)
+Frontier: [(0, 2), (2, 1)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (2, 1)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0), (0, 2): (0, 1), (2, 1): (2, 0)}
+
+Event 12: DISCOVER
+State: (1, 2)
+Frontier: [(0, 2), (2, 1), (1, 2)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (2, 1), (1, 2)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0), (0, 2): (0, 1), (2, 1): (2, 0), (1, 2): (1, 1)}
+
+Event 13: REMOVE
+State: (0, 2)
+Frontier: [(2, 1), (1, 2)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (2, 1), (1, 2)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0), (0, 2): (0, 1), (2, 1): (2, 0), (1, 2): (1, 1)}
+
+Event 14: REMOVE
+State: (2, 1)
+Frontier: [(1, 2)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (2, 1), (1, 2)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0), (0, 2): (0, 1), (2, 1): (2, 0), (1, 2): (1, 1)}
+
+Event 15: DISCOVER
+State: (2, 2)
+Frontier: [(1, 2), (2, 2)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (2, 1), (1, 2), (2, 2)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0), (0, 2): (0, 1), (2, 1): (2, 0), (1, 2): (1, 1), (2, 2): (2, 1)}
+
+Event 16: REMOVE
+State: (1, 2)
+Frontier: [(2, 2)]
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (2, 1), (1, 2), (2, 2)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0), (0, 2): (0, 1), (2, 1): (2, 0), (1, 2): (1, 1), (2, 2): (2, 1)}
+
+Event 17: REMOVE
+State: (2, 2)
+Frontier: []
+Discovered: [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (2, 1), (1, 2), (2, 2)]
+Observed parent links: {(0, 0): None, (1, 0): (0, 0), (0, 1): (0, 0), (2, 0): (1, 0), (1, 1): (1, 0), (0, 2): (0, 1), (2, 1): (2, 0), (1, 2): (1, 1), (2, 2): (2, 1)}
+GOAL REMOVED: Search terminates
+
+Queue sizes after every queue operation:
+[1, 0, 1, 2, 1, 2, 3, 2, 3, 2, 3, 2, 3, 2, 1, 2, 1, 0]
+Reconstructed path: [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)]
+Path length: 4
+```
+
+### Frontier accounting verification
+
+The checkpoint sequence below records initialization
+followed by the queue size after each completed search
+iteration, including goal removal.
+
+```text
+Predicted: [1, 2, 3, 3, 3, 3, 2, 2, 1, 0]
+Observed:  [1, 2, 3, 3, 3, 3, 2, 2, 1, 0]
+```
+
+All equivalent checkpoints agree. The peak queue size
+was three. The supplementary runtime observation verifies
+the intermediate queue sizes that the permanent unit test
+does not assert individually.
+
+### Goal discovery versus removal
+
+Event 15 discovered the goal (2, 2).
+Event 16 removed (1, 2), which was already waiting.
+Event 17 removed the goal and terminated the search.
+
+The goal was counted as explored without being expanded.
+
+### Parent-chain reconstruction
+
+Each newly discovered state receives its first parent.
+Previously visited states are skipped, preventing a later
+route from replacing the original parent relationship.
+
+Following the observed relationships backwards gives:
+
+```text
+(2, 2) -> (2, 1) -> (2, 0) -> (1, 0) -> (0, 0)
+```
+
+Reversing that chain produces:
+
+```text
+(0, 0) -> (1, 0) -> (2, 0) -> (2, 1) -> (2, 2)
+```
+
+Five coordinates represent four moves.
+
+## 16. Interpretation of BFS behavior
+
+### FIFO and level-order exploration
+
+The frontier processes the oldest waiting state first.
+Newly discovered neighbors are appended behind states
+already waiting. This causes BFS to process states in
+nondecreasing distance from the start.
+
+### Visited-state protection and cycles
+
+A state is marked visited before it is added to the
+frontier. This prevents duplicate queue entries when
+multiple routes lead to the same coordinate and prevents
+cycles from causing repeated exploration.
+
+The cyclic fixture discovered and removed nine distinct
+coordinates without duplicate queue entries.
+
+### Equal-cost shortest-path guarantee
+
+Every legal movement in this maze has the same cost.
+BFS examines shorter movement distances before longer
+ones. Therefore, the first discovery of a state establishes
+a minimum-move route to that state.
+
+Following first-discovery parents back from the goal
+preserves that minimum-move route. The neighbor ordering
+determines which equally short route is selected when
+multiple solutions exist.
+
+This guarantee does not extend to minimizing total cost
+when movement costs differ. A route with fewer moves can
+have a greater total cost than a longer route.
+
+### Unreachable goal behavior
+
+The unreachable fixture exhausted its frontier after
+exploring four reachable states. The goal was never
+discovered. The function returned (None, 4, 2) without
+attempting to reconstruct a nonexistent path.
+
+### Measurement interpretation
+
+Path length describes the solution size in moves.
+Explored states describe how much search work was done
+under the removal-counting convention.
+Maximum frontier describes the peak number of states
+waiting in the queue, not total program memory usage.
+
+These measurements need not be equal because BFS may
+investigate branches that do not become part of the
+returned solution.
+
+## 17. Automated verification and regression
+
+### Commands executed
+
+```sh
+python3 -B -m unittest -v test_search.TestBFS
+python3 -B -m unittest discover -v
+```
+
+| Verification | Result |
+|---|---:|
+| Dedicated BFS tests | 15/15 passed |
+| Existing neighbor tests | 15/15 passed |
+| Existing router tests | 24/24 passed |
+| Complete regression suite | 54/54 passed |
+| Supplemental runtime fixtures | 6/6 verified |
+| Runtime verification failures | 0 |
+| Prediction differences | 2 |
+
+The dedicated BFS run took 0.002 seconds.
+The complete regression run took 0.004 seconds.
+These are observed execution times, not performance
+guarantees.
+
+All three execution operations returned exit code zero.
+The dedicated BFS tests are included in the full suite
+and are not counted twice.
+
+### Evidence preservation
+
+The original prediction record, production source and
+test source were verified unchanged during execution.
+The external verification script, complete execution
+logs, measurements, repository status records and
+fingerprint manifest were retained outside the repository.
+
+No production corrections were required by the observed
+test and measurement results.

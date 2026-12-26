@@ -3,7 +3,7 @@
 import unittest
 
 from maze import load_maze
-from search import neighbors
+from search import bfs, neighbors
 
 
 class TestNeighbors(unittest.TestCase):
@@ -257,6 +257,225 @@ class TestNeighbors(unittest.TestCase):
 
         print(f"Goal destination present: {self.goal}")
         print("Verification status: PASS")
+
+
+class TestBFS(unittest.TestCase):
+    """Verify breadth-first search and its measurement contract."""
+
+    def test_bfs_01_official_maze_reachable(self):
+        path, explored, maximum = bfs(load_maze())
+
+        self.assertIsInstance(path, list)
+        self.assertGreater(len(path), 0)
+        self.assertGreater(explored, 0)
+        self.assertGreaterEqual(maximum, 1)
+
+    def test_bfs_02_official_endpoints(self):
+        maze = load_maze()
+        grid, start, goal = maze
+
+        path, _, _ = bfs(maze)
+
+        self.assertEqual(path[0], start)
+        self.assertEqual(path[-1], goal)
+
+    def test_bfs_03_legal_consecutive_moves(self):
+        maze = load_maze()
+        grid, start, goal = maze
+
+        path, _, _ = bfs(maze)
+
+        for current, following in zip(path, path[1:]):
+            with self.subTest(
+                current=current,
+                following=following,
+            ):
+                self.assertIn(
+                    following,
+                    neighbors(grid, current),
+                )
+
+                distance = (
+                    abs(current[0] - following[0])
+                    + abs(current[1] - following[1])
+                )
+
+                self.assertEqual(distance, 1)
+
+    def test_bfs_04_official_shortest_length(self):
+        path, _, _ = bfs(load_maze())
+
+        self.assertEqual(len(path) - 1, 21)
+        self.assertEqual(len(path), 22)
+
+    def test_bfs_05_unreachable_goal(self):
+        maze = (
+            ["S.#", "..#", "##G"],
+            (0, 0),
+            (2, 2),
+        )
+
+        path, explored, maximum = bfs(maze)
+
+        self.assertIsNone(path)
+        self.assertEqual(explored, 4)
+        self.assertEqual(maximum, 2)
+
+    def test_bfs_06_narrow_corridor(self):
+        maze = (
+            ["S...G"],
+            (0, 0),
+            (0, 4),
+        )
+
+        path, explored, maximum = bfs(maze)
+
+        self.assertEqual(
+            path,
+            [
+                (0, 0),
+                (0, 1),
+                (0, 2),
+                (0, 3),
+                (0, 4),
+            ],
+        )
+
+        self.assertEqual(len(path) - 1, 4)
+        self.assertEqual(explored, 5)
+        self.assertEqual(maximum, 1)
+
+    def test_bfs_07_cyclic_maze(self):
+        maze = (
+            ["S..", "...", "..G"],
+            (0, 0),
+            (2, 2),
+        )
+
+        path, explored, maximum = bfs(maze)
+
+        self.assertEqual(len(path) - 1, 4)
+        self.assertEqual(explored, 9)
+        self.assertEqual(maximum, 3)
+
+    def test_bfs_08_deterministic_parent_selection(self):
+        maze = (
+            ["S..", "...", "..G"],
+            (0, 0),
+            (2, 2),
+        )
+
+        path, _, _ = bfs(maze)
+
+        self.assertEqual(
+            path,
+            [
+                (0, 0),
+                (1, 0),
+                (2, 0),
+                (2, 1),
+                (2, 2),
+            ],
+        )
+
+    def test_bfs_09_start_equals_goal(self):
+        maze = (
+            ["S"],
+            (0, 0),
+            (0, 0),
+        )
+
+        self.assertEqual(
+            bfs(maze),
+            ([(0, 0)], 1, 1),
+        )
+
+    def test_bfs_10_goal_removal_not_discovery(self):
+        maze = (
+            ["SG", ".."],
+            (0, 0),
+            (0, 1),
+        )
+
+        path, explored, maximum = bfs(maze)
+
+        self.assertEqual(path, [(0, 0), (0, 1)])
+        self.assertEqual(explored, 3)
+        self.assertEqual(maximum, 2)
+
+    def test_bfs_11_input_preservation(self):
+        maze = load_maze()
+        grid, start, goal = maze
+
+        original = (grid.copy(), start, goal)
+
+        bfs(maze)
+
+        self.assertEqual(maze, original)
+
+    def test_bfs_12_repeated_execution_consistency(self):
+        maze = load_maze()
+
+        first = bfs(maze)
+        second = bfs(maze)
+        third = bfs(maze)
+
+        self.assertEqual(first, second)
+        self.assertEqual(second, third)
+        self.assertIsNot(first[0], second[0])
+
+    def test_bfs_13_return_structure(self):
+        result = bfs(load_maze())
+
+        self.assertIsInstance(result, tuple)
+        self.assertEqual(len(result), 3)
+
+        path, explored, maximum = result
+
+        self.assertIsInstance(path, list)
+        self.assertIs(type(explored), int)
+        self.assertIs(type(maximum), int)
+
+        for state in path:
+            with self.subTest(state=state):
+                self.assertIsInstance(state, tuple)
+                self.assertEqual(len(state), 2)
+                self.assertIs(type(state[0]), int)
+                self.assertIs(type(state[1]), int)
+
+    def test_bfs_14_no_repeated_path_states(self):
+        path, _, _ = bfs(load_maze())
+
+        self.assertEqual(
+            len(path),
+            len(set(path)),
+        )
+
+    def test_bfs_15_frontier_accounting(self):
+        maze = (
+            ["S..", "...", "..G"],
+            (0, 0),
+            (2, 2),
+        )
+
+        path, explored, maximum = bfs(maze)
+
+        # Manually traced queue sizes, including initialization.
+        expected_queue_sizes = (
+            1, 2, 3, 3, 3, 3, 2, 2, 1, 0
+        )
+
+        self.assertEqual(
+            maximum,
+            max(expected_queue_sizes),
+        )
+
+        self.assertEqual(
+            explored,
+            len(expected_queue_sizes) - 1,
+        )
+
+        self.assertEqual(len(path) - 1, 4)
 
 
 if __name__ == "__main__":
