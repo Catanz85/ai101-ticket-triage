@@ -1,13 +1,13 @@
 def route(text):
     text = text.lower()
 
-    if "refund" in text:
+    if text.find("refund") >= 0:
         return "billing"
 
-    if "crash" in text:
+    if text.find("crash") >= 0:
         return "technical"
 
-    if "password" in text:
+    if text.find("password") >= 0:
         return "account"
 
     return "other"
