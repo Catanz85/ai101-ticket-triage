@@ -1,6 +1,7 @@
 """Summarize practice data and training-ticket word counts."""
 
-from math import isclose
+import sys
+from math import isclose, sqrt
 
 import numpy as np
 
@@ -102,5 +103,177 @@ def main():
     summarize("TRAINING-TICKET WORD COUNTS", word_counts)
 
 
+def data_range(values):
+    """Return the maximum minus the minimum."""
+    if len(values) == 0:
+        raise ValueError("Range requires at least one value.")
+
+    return max(values) - min(values)
+
+
+def variance(values):
+    """Return population variance using plain Python."""
+    if len(values) == 0:
+        raise ValueError("Variance requires at least one value.")
+
+    center = mean(values)
+    squared_deviations = [
+        (value - center) ** 2 for value in values
+    ]
+
+    return sum(squared_deviations) / len(values)
+
+
+def standard_deviation(values):
+    """Return the square root of population variance."""
+    return sqrt(variance(values))
+
+
+def summarize_spread(label, values):
+    """Display center and verify spread against NumPy."""
+    summarize(label, values)
+
+    python_results = {
+        "Range": data_range(values),
+        "Population variance": variance(values),
+        "Population standard deviation": standard_deviation(values),
+    }
+
+    numpy_results = {
+        "Range": float(np.ptp(values)),
+        "Population variance": float(np.var(values, ddof=0)),
+        "Population standard deviation": float(np.std(values, ddof=0)),
+    }
+
+    for measure, result in python_results.items():
+        reference = numpy_results[measure]
+
+        print(f"Plain Python {measure}: {result}")
+        print(f"NumPy {measure}: {reference}")
+
+        if not isclose(
+            result, reference, rel_tol=1e-12, abs_tol=1e-12
+        ):
+            raise AssertionError(
+                f"{measure} mismatch: Python={result}, NumPy={reference}"
+            )
+
+    print("PASS: Plain Python and NumPy spread results match")
+
+    return python_results
+
+
+def histogram(values, bin_width=3):
+    """Print and return bins for nonnegative integer observations."""
+    if len(values) == 0:
+        raise ValueError("Histogram requires at least one value.")
+
+    if type(bin_width) is not int or bin_width <= 0:
+        raise ValueError("Bin width must be a positive integer.")
+
+    if any(type(value) is not int or value < 0 for value in values):
+        raise ValueError(
+            "Histogram requires nonnegative integer observations."
+        )
+
+    counts = [0] * (max(values) // bin_width + 1)
+
+    for value in values:
+        counts[value // bin_width] += 1
+
+    bins = []
+
+    print("=== TRAINING-TICKET WORD-COUNT HISTOGRAM ===")
+    print(f"Bin width: {bin_width}")
+    print("Each # represents one observation.")
+
+    for index, count in enumerate(counts):
+        lower = index * bin_width
+        upper = lower + bin_width - 1
+        bins.append((lower, upper, count))
+
+        print(f"{lower:3d}-{upper:<3d} | {'#' * count} ({count})")
+
+    total = sum(counts)
+
+    print(f"Histogram total: {total}")
+
+    if total != len(values):
+        raise AssertionError("Histogram observation count mismatch.")
+
+    return bins
+
+
+def spread_main():
+    """Execute Lesson 02 without changing Lesson 01 behavior."""
+    required_values = [2, 4, 6, 8]
+
+    print("Required practice dataset:", required_values)
+
+    results = summarize_spread(
+        "REQUIRED PRACTICE DATASET", required_values
+    )
+
+    expected = {
+        "Range": 6,
+        "Population variance": 5,
+        "Population standard deviation": sqrt(5),
+    }
+
+    for measure, reference in expected.items():
+        if not isclose(
+            results[measure], reference,
+            rel_tol=1e-12, abs_tol=1e-12
+        ):
+            raise AssertionError(
+                f"{measure} differs from hand calculation."
+            )
+
+    print("PASS: Required hand calculations verified")
+
+    dataset_a = [4, 5, 5, 6]
+    dataset_b = [1, 3, 7, 9]
+
+    print()
+    print("Student-selected comparison dataset A:", dataset_a)
+    result_a = summarize_spread("COMPARISON DATASET A", dataset_a)
+
+    print()
+    print("Student-selected comparison dataset B:", dataset_b)
+    result_b = summarize_spread("COMPARISON DATASET B", dataset_b)
+
+    if mean(dataset_a) != mean(dataset_b):
+        raise AssertionError("Comparison means differ.")
+
+    for measure in result_a:
+        if result_a[measure] >= result_b[measure]:
+            raise AssertionError(
+                f"Expected greater spread in dataset B: {measure}"
+            )
+
+    print("PASS: Equal means with different spread verified")
+
+    training = load_tickets("train")
+
+    if len(training) != 240:
+        raise AssertionError("Expected 240 training tickets.")
+
+    word_counts = [len(words(ticket["text"])) for ticket in training]
+
+    print()
+    print("Dataset split: train")
+    print("Tokenization: router.words()")
+    print("Measure: unique normalized whole words per ticket")
+    print("Subgroup splits: none")
+
+    summarize_spread("TRAINING-TICKET WORD COUNTS", word_counts)
+
+    print()
+    histogram(word_counts)
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--spread"]:
+        spread_main()
+    else:
+        main()
