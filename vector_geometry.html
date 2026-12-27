@@ -98,8 +98,8 @@ button:focus-visible, input:focus-visible {
 </head>
 <body>
 <main>
-    <div class="eyebrow">CATANZ TECHNOLOGIES / AI101 / UNIT 03 LESSON 04</div>
-    <h1>Dot product and distance</h1>
+    <div class="eyebrow">CATANZ TECHNOLOGIES / AI101 / UNIT 03 LESSONS 04–05</div>
+    <h1>Dot product, distance and cosine similarity</h1>
     <p>
         Drag either vector tip or adjust its coordinates.
         Compare origin-to-tip magnitude with tip-to-tip distance.
@@ -128,6 +128,9 @@ button:focus-visible, input:focus-visible {
                       marker-end="url(#arrow-a)"/>
                 <line id="distance-line" stroke="#b45309"
                       stroke-width="3" stroke-dasharray="7 5"/>
+                <path id="angle-arc" fill="none"
+                      stroke="#7c3aed" stroke-width="3"
+                      pointer-events="none"/>
                 <circle id="tip-a" class="tip" r="9"
                         fill="#1d4ed8" stroke="white" stroke-width="2"
                         tabindex="0" aria-label="Vector A endpoint"/>
@@ -182,6 +185,35 @@ button:focus-visible, input:focus-visible {
                 <output id="dot">50.000</output>
             </div>
 
+            <div class="metric">
+                Cosine similarity
+                <output id="cosine">1.000</output>
+            </div>
+            <div class="metric">
+                Angle between vectors
+                <output id="angle">0.000°</output>
+            </div>
+
+            <fieldset>
+                <legend>Proportional stretching</legend>
+                <p class="note">
+                    Set A to (3, 4) and B to a selected multiple of A.
+                    Predict how distance and cosine will change.
+                </p>
+                <label for="stretch-factor">Scale factor
+                    <select id="stretch-factor">
+                        <option value="0">0×</option>
+                        <option value="0.5">0.5×</option>
+                        <option value="1">1×</option>
+                        <option value="1.5">1.5×</option>
+                        <option value="2" selected>2×</option>
+                    </select>
+                </label>
+                <button id="apply-stretch" type="button">
+                    Apply proportional stretch
+                </button>
+            </fieldset>
+
             <button id="reset" type="button">Reset demonstration</button>
         </div>
     </section>
@@ -197,6 +229,19 @@ button:focus-visible, input:focus-visible {
         <p>
             Identical endpoints have zero separation, even when
             both vectors have nonzero magnitudes.
+        </p>
+        <h2>Direction versus magnitude</h2>
+        <p>
+            Cosine similarity divides the dot product by the product
+            of the two magnitudes. Positive proportional stretching
+            preserves direction and cosine similarity while changing
+            raw counts and potentially Euclidean distance.
+        </p>
+        <p>
+            A zero vector has no defined direction or angle.
+            The project returns cosine similarity 0.0 by convention.
+            Word-count cosine compares coordinate proportions, not
+            word meaning, word order or semantic understanding.
         </p>
         <p class="note">
             Standalone local demonstration. No external libraries
@@ -281,6 +326,55 @@ function measurements() {
     };
 }
 
+function directionalMeasurements(m) {
+    const denominator = m.normA * m.normB;
+
+    if (denominator === 0) {
+        return {cosine: 0, angle: null};
+    }
+
+    const cosine = Math.max(-1, Math.min(1, m.dot / denominator));
+    return {
+        cosine,
+        angle: Math.acos(cosine) * 180 / Math.PI
+    };
+}
+
+function renderDirection(m) {
+    const directional = directionalMeasurements(m);
+
+    $("cosine").value = directional.cosine.toFixed(3);
+    $("angle").value = directional.angle === null
+        ? "Undefined"
+        : directional.angle.toFixed(3) + "°";
+
+    const arc = $("angle-arc");
+
+    if (directional.angle === null || directional.angle < 1e-6) {
+        arc.setAttribute("d", "");
+        return;
+    }
+
+    const start = Math.atan2(-state.ay, state.ax);
+    const end = Math.atan2(-state.by, state.bx);
+    const delta = Math.atan2(
+        Math.sin(end - start),
+        Math.cos(end - start)
+    );
+    const radius = Math.min(34, scale * m.normA / 2, scale * m.normB / 2);
+
+    const x1 = origin + radius * Math.cos(start);
+    const y1 = origin + radius * Math.sin(start);
+    const x2 = origin + radius * Math.cos(start + delta);
+    const y2 = origin + radius * Math.sin(start + delta);
+    const sweep = delta >= 0 ? 1 : 0;
+
+    arc.setAttribute(
+        "d",
+        `M ${x1} ${y1} A ${radius} ${radius} 0 0 ${sweep} ${x2} ${y2}`
+    );
+}
+
 function render() {
     for (const name of ["a", "b"]) {
         const x = state[name + "x"];
@@ -317,6 +411,7 @@ function render() {
     $("norm-b").value = m.normB.toFixed(3);
     $("distance").value = m.distance.toFixed(3);
     $("dot").value = m.dot.toFixed(3);
+    renderDirection(m);
 }
 
 for (const key of Object.keys(state)) {
@@ -384,7 +479,20 @@ for (const name of ["a", "b"]) {
     });
 }
 
+$("apply-stretch").addEventListener("click", () => {
+    const factor = Number($("stretch-factor").value);
+
+    if (![0, 0.5, 1, 1.5, 2].includes(factor)) return;
+
+    Object.assign(state, {
+        ax: 3, ay: 4,
+        bx: 3 * factor, by: 4 * factor
+    });
+    render();
+});
+
 $("reset").addEventListener("click", () => {
+    $("stretch-factor").value = "2";
     Object.assign(state, {ax: 3, ay: 4, bx: 6, by: 8});
     render();
 });

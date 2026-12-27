@@ -436,8 +436,296 @@ def operations_main():
     print("PASS: All Lesson 04 demonstration checks completed")
 
 
+def cosine(a, b):
+    """Return cosine similarity for compatible finite real vectors.
+
+    A compatible zero vector, including two empty vectors, returns 0.0.
+    Invalid inputs retain the established vector validation conventions.
+    """
+    left, right = _coordinate_pair(a, b)
+    length_a = norm(left)
+    length_b = norm(right)
+
+    if length_a == 0.0 or length_b == 0.0:
+        return 0.0
+
+    return float(dot(left, right) / (length_a * length_b))
+
+
+def cosine_main():
+    """Demonstrate cosine similarity using training data only."""
+    def check(label, actual, expected, reference):
+        print(
+            f"{label}: Python={actual!r}, "
+            f"expected={expected!r}, NumPy={float(reference)!r}"
+        )
+        assert isclose(actual, expected, rel_tol=1e-12, abs_tol=1e-12)
+        assert isclose(actual, reference, rel_tol=1e-12, abs_tol=1e-12)
+        print("PASS:", label)
+
+    def numpy_cosine(a, b):
+        x = np.array(a, dtype=float)
+        y = np.array(b, dtype=float)
+        denominator = np.linalg.norm(x) * np.linalg.norm(y)
+
+        if denominator == 0.0:
+            return 0.0
+
+        return float(np.dot(x, y) / denominator)
+
+    print("=== HAND CALCULATION ===")
+    print("A: [1, 2, 2]")
+    print("B: [3, 0, 1]")
+    print("Products: 3, 0, 2")
+    print("Dot product: 5")
+    print("Magnitude A: sqrt(1 + 4 + 4) = 3")
+    print("Magnitude B: sqrt(9 + 0 + 1) = sqrt(10)")
+    print("Denominator: 3 * sqrt(10)")
+    print("Cosine ratio: 5 / (3 * sqrt(10))")
+    print("Distance: sqrt(4 + 4 + 1) = 3")
+
+    cases = [
+        ("P01 Ordinary", [1, 2, 2], [3, 0, 1],
+         5 / (3 * sqrt(10)), 3),
+        ("P02 Identical", [3, 4], [3, 4], 1, 0),
+        ("P03 Doubled", [3, 4], [6, 8], 1, 5),
+        ("P04 Tripled", [3, 4], [9, 12], 1, 10),
+        ("P05 Orthogonal", [3, 0], [0, 4], 0, 5),
+        ("P06 Opposite", [3, 4], [-3, -4], -1, 10),
+        ("P07 One zero", [0, 0], [3, 4], 0, 5),
+        ("P08 Both zero", [0, 0], [0, 0], 0, 0),
+        ("P09 Empty", [], [], 0, 0),
+        ("P10 Reordered", [3, 4], [8, 6], 0.96, sqrt(29)),
+    ]
+
+    print()
+    print("=== PREDETERMINED VECTOR COMPARISONS ===")
+
+    for label, a, b, expected_cosine, expected_distance in cases:
+        print()
+        print(label)
+        print("A:", a)
+        print("B:", b)
+        print("Dot:", dot(a, b))
+        print("Magnitude A:", norm(a))
+        print("Magnitude B:", norm(b))
+        print("Magnitude product:", norm(a) * norm(b))
+
+        check(
+            label + " cosine",
+            cosine(a, b),
+            expected_cosine,
+            numpy_cosine(a, b),
+        )
+
+        check(
+            label + " distance",
+            distance(a, b),
+            expected_distance,
+            np.linalg.norm(
+                np.array(a, dtype=float) - np.array(b, dtype=float)
+            ),
+        )
+
+    print()
+    print("=== P11 PRACTICE TEXT REPETITION ===")
+
+    practice_vocab = build_vocabulary([
+        "engine warning light",
+        "engine warning",
+        "battery warning light",
+    ])
+
+    text = "engine warning light"
+    a = bag_of_words(text, practice_vocab)
+    b = bag_of_words(text + " " + text, practice_vocab)
+
+    print("Vocabulary:", practice_vocab)
+    print("Original text:", text)
+    print("Repeated text:", text + " " + text)
+    print("Original vector:", a.tolist())
+    print("Repeated vector:", b.tolist())
+    print("Prediction: distance increases from zero to sqrt(3).")
+    print("Prediction: cosine remains 1.")
+
+    assert a.tolist() == [0, 1, 1, 1]
+    assert b.tolist() == [0, 2, 2, 2]
+
+    check("Original self cosine", cosine(a, a), 1, numpy_cosine(a, a))
+    check("Original self distance", distance(a, a), 0, 0)
+    check("P11 cosine", cosine(a, b), 1, numpy_cosine(a, b))
+    check("P11 distance", distance(a, b), sqrt(3), np.linalg.norm(a - b))
+
+    print()
+    print("=== TRAINING-ONLY TICKET APPLICATION ===")
+
+    training = load_tickets("train")
+    assert len(training) == 240
+
+    vocab = build_vocabulary(ticket["text"] for ticket in training)
+    frozen_vocab = tuple(vocab)
+    assert len(vocab) == 688
+
+    ordered = sorted(training, key=lambda ticket: ticket["id"])
+    assert len({ticket["id"] for ticket in ordered}) == 240
+
+    reference = ordered[0]
+    comparisons = ordered[1:4]
+
+    print("Selection: first four training IDs in sorted order.")
+    print("Selection fixed before comparison scores are calculated.")
+    print("Vocabulary source: train")
+    print("Training tickets:", len(training))
+    print("Vocabulary dimensions:", len(vocab))
+
+    ref_vector = bag_of_words(reference["text"], vocab)
+    assert reference["id"] == "T001"
+
+    repeated = bag_of_words(
+        reference["text"] + " " + reference["text"], vocab
+    )
+
+    print()
+    print("=== P12 TRAINING TEXT REPETITION ===")
+    print("Reference ID:", reference["id"])
+    print("Reference text:", reference["text"])
+    print("Prediction: distance increases from zero to sqrt(12).")
+    print("Prediction: cosine remains 1.")
+
+    np.testing.assert_array_equal(repeated, 2 * ref_vector)
+
+    check(
+        "Reference self cosine",
+        cosine(ref_vector, ref_vector),
+        1,
+        numpy_cosine(ref_vector, ref_vector),
+    )
+    check("Reference self distance", distance(ref_vector, ref_vector), 0, 0)
+    check(
+        "P12 cosine",
+        cosine(ref_vector, repeated),
+        1,
+        numpy_cosine(ref_vector, repeated),
+    )
+    check(
+        "P12 distance",
+        distance(ref_vector, repeated),
+        sqrt(12),
+        np.linalg.norm(ref_vector - repeated),
+    )
+
+    print("Observed repetition results match predictions.")
+    print("Positive scaling preserves direction but changes raw counts.")
+
+    print()
+    print("=== FIXED THREE-TICKET COMPARISON ===")
+    print("Reference:", reference["id"])
+    print("Text:", reference["text"])
+    print("Counted words:", int(ref_vector.sum()))
+
+    results = []
+
+    for ticket in comparisons:
+        vector = bag_of_words(ticket["text"], vocab)
+        similarity = cosine(ref_vector, vector)
+        separation = distance(ref_vector, vector)
+
+        expected_cosine = numpy_cosine(ref_vector, vector)
+        expected_distance = np.linalg.norm(
+            ref_vector.astype(float) - vector.astype(float)
+        )
+
+        assert isclose(
+            similarity, expected_cosine, rel_tol=1e-12, abs_tol=1e-12
+        )
+        assert isclose(
+            separation, expected_distance, rel_tol=1e-12, abs_tol=1e-12
+        )
+        assert -1e-12 <= similarity <= 1 + 1e-12
+
+        print()
+        print("Comparison:", ticket["id"])
+        print("Text:", ticket["text"])
+        print("Counted words:", int(vector.sum()))
+        print("Shared nonzero coordinates:")
+        for index, (left, right) in enumerate(zip(ref_vector, vector)):
+            if left and right:
+                print(f"  {index}: {vocab[index]} ({left}, {right})")
+
+        print("Dot product:", dot(ref_vector, vector))
+        print("Reference magnitude:", norm(ref_vector))
+        print("Comparison magnitude:", norm(vector))
+        print("Cosine similarity:", similarity)
+        print("Euclidean distance:", separation)
+        print("NumPy cosine:", expected_cosine)
+        print("NumPy distance:", float(expected_distance))
+
+        results.append((ticket["id"], similarity, separation))
+
+    cosine_order = sorted(results, key=lambda row: -row[1])
+    distance_order = sorted(results, key=lambda row: row[2])
+
+    print()
+    print("Cosine ranking, descending:")
+    for position, (ticket_id, similarity, _) in enumerate(cosine_order, 1):
+        print(f"  {position}. {ticket_id}: {similarity:.12f}")
+
+    print("Euclidean ranking, ascending:")
+    for position, (ticket_id, _, separation) in enumerate(distance_order, 1):
+        print(f"  {position}. {ticket_id}: {separation:.12f}")
+
+    cosine_ids = [row[0] for row in cosine_order]
+    distance_ids = [row[0] for row in distance_order]
+
+    print("Equal scores retain the original fixed comparison order.")
+
+    if cosine_ids == distance_ids:
+        print("The two rankings agree for these three selected tickets.")
+    else:
+        print("The two rankings differ for these three selected tickets.")
+
+    print("Cosine compares direction in the fixed word-count space.")
+    print("Distance compares raw coordinate differences.")
+    print("Cosine is less sensitive to positive proportional scaling.")
+    print("Neither measure establishes semantic understanding.")
+
+    assert tuple(vocab) == frozen_vocab
+
+    print()
+    print("=== EXPECTED VALIDATION EXCEPTIONS ===")
+
+    invalid_cases = [
+        ("Unequal lengths", [1], [1, 2], ValueError),
+        ("Empty mismatch", [], [1], ValueError),
+        ("Nested vector", [[1]], [1], ValueError),
+        ("Multidimensional", np.array([[1]]), [1], ValueError),
+        ("Nonnumeric", ["1"], [1], TypeError),
+        ("Boolean", [True], [1], TypeError),
+        ("Complex", [1j], [1], TypeError),
+        ("Nonfinite", [float("inf")], [1], ValueError),
+        ("Invalid beside zero", [0], ["1"], TypeError),
+    ]
+
+    for label, a, b, expected in invalid_cases:
+        try:
+            cosine(a, b)
+        except expected as error:
+            print(f"PASS: {label}: {type(error).__name__}: {error}")
+        else:
+            raise AssertionError(f"Expected exception: {label}")
+
+    print("PASS: All 12 predetermined cases verified")
+    print("PASS: Fixed training vocabulary preserved")
+    print("PASS: Three-ticket rankings completed")
+    print("Category labels used: none")
+    print("Held-out dataset usage: none")
+    print("Classification evaluation: none")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--operations"]:
         operations_main()
+    elif sys.argv[1:] == ["--cosine"]:
+        cosine_main()
     else:
         main()

@@ -6,7 +6,7 @@ import numpy as np
 
 from router import words
 from vectors import tokenize, build_vocabulary, bag_of_words
-from vectors import dot, norm, distance
+from vectors import dot, norm, distance, cosine
 
 
 class TokenizeTests(unittest.TestCase):
@@ -324,6 +324,139 @@ class VectorOperationTests(unittest.TestCase):
         self.assertAlmostEqual(distance(a, b), 3 ** 0.5)
         self.assertEqual(vocab, before)
         self.assert_operations(a, b)
+
+
+class CosineTests(unittest.TestCase):
+    def assert_cosine(self, a, b, expected):
+        actual = cosine(a, b)
+        self.assertIsInstance(actual, float)
+        self.assertAlmostEqual(actual, expected, places=12)
+
+        x = np.array(a, dtype=float)
+        y = np.array(b, dtype=float)
+        denominator = np.linalg.norm(x) * np.linalg.norm(y)
+        reference = 0.0 if denominator == 0 else np.dot(x, y) / denominator
+        self.assertAlmostEqual(actual, reference, places=12)
+
+    def test_cosine_hand_calculation(self):
+        self.assert_cosine([1, 2, 2], [3, 0, 1], 5 / (3 * 10 ** 0.5))
+
+    def test_cosine_identical(self):
+        self.assert_cosine([3, -4], [3, -4], 1.0)
+
+    def test_cosine_positive_multiple(self):
+        self.assert_cosine([3, 4], [6, 8], 1.0)
+        self.assert_cosine([3, 4], [9, 12], 1.0)
+
+    def test_cosine_orthogonal(self):
+        self.assert_cosine([3, 0], [0, 4], 0.0)
+
+    def test_cosine_opposite(self):
+        self.assert_cosine([3, 4], [-3, -4], -1.0)
+
+    def test_cosine_one_zero(self):
+        self.assert_cosine([0, 0], [3, 4], 0.0)
+        self.assert_cosine([3, 4], [0, 0], 0.0)
+
+    def test_cosine_both_zero(self):
+        self.assert_cosine([0, 0], [0, 0], 0.0)
+
+    def test_cosine_empty(self):
+        for value in ([], (), np.array([])):
+            with self.subTest(value=value):
+                self.assert_cosine(value, value, 0.0)
+
+    def test_cosine_unequal_lengths(self):
+        with self.assertRaises(ValueError):
+            cosine([1], [1, 2])
+
+    def test_cosine_empty_mismatch(self):
+        for a, b in (([], [1]), ([1], [])):
+            with self.assertRaises(ValueError):
+                cosine(a, b)
+
+    def test_cosine_nested(self):
+        for bad in ([[1]], [(1,)], [np.array([1])]):
+            with self.assertRaises(ValueError):
+                cosine(bad, [1])
+
+    def test_cosine_multidimensional(self):
+        with self.assertRaises(ValueError):
+            cosine(np.array([[1]]), [1])
+
+    def test_cosine_scalar_array(self):
+        with self.assertRaises(ValueError):
+            cosine(np.array(1), [1])
+
+    def test_cosine_nonnumeric(self):
+        for bad in (["1"], [None], [object()]):
+            with self.assertRaises(TypeError):
+                cosine([1], bad)
+
+    def test_cosine_boolean_complex(self):
+        for value in (True, np.bool_(False), 1j, np.complex128(1j)):
+            with self.assertRaises(TypeError):
+                cosine([1], [value])
+
+    def test_cosine_nonfinite(self):
+        for value in (float("nan"), float("inf"), -float("inf")):
+            with self.assertRaises(ValueError):
+                cosine([1], [value])
+
+    def test_cosine_unsupported_container(self):
+        for bad in ("1", 1, None, {1}, {"x": 1}):
+            with self.assertRaises(TypeError):
+                cosine(bad, [1])
+
+    def test_cosine_validates_before_zero_shortcut(self):
+        with self.assertRaises(TypeError):
+            cosine([0], ["1"])
+        with self.assertRaises(ValueError):
+            cosine([0], [0, 0])
+        with self.assertRaises(ValueError):
+            cosine([float("nan")], [0])
+
+    def test_cosine_mixed_types(self):
+        self.assert_cosine(
+            (3, 4.0), np.array([6.0, 8]), 1.0
+        )
+
+    def test_cosine_symmetry(self):
+        a, b = [1, 2, 3], [4, -2, 1]
+        self.assertAlmostEqual(cosine(a, b), cosine(b, a), places=12)
+
+    def test_cosine_coordinate_permutation(self):
+        a, b = [3, 4], [6, 8]
+        self.assert_cosine(a[::-1], b[::-1], 1.0)
+        self.assert_cosine(a, b[::-1], 0.96)
+
+    def test_cosine_inputs_preserved(self):
+        a = np.array([3, 4])
+        b = [6, 8]
+        before_a = a.copy()
+        before_b = b.copy()
+        self.assert_cosine(a, b, 1.0)
+        np.testing.assert_array_equal(a, before_a)
+        self.assertEqual(b, before_b)
+
+    def test_cosine_float_tolerance_and_range(self):
+        a, b = [0.1, 0.3], [0.2, 0.6]
+        self.assert_cosine(a, b, 1.0)
+        self.assertGreaterEqual(cosine(a, b), -1e-12)
+        self.assertLessEqual(cosine(a, b), 1.0 + 1e-12)
+
+    def test_cosine_bag_of_words_repetition(self):
+        vocab = build_vocabulary([
+            "engine warning light",
+            "battery warning light",
+        ])
+        before = vocab.copy()
+        a = bag_of_words("engine warning light", vocab)
+        b = bag_of_words("engine warning light engine warning light", vocab)
+        self.assert_cosine(a, b, 1.0)
+        self.assertEqual(distance(a, a), 0.0)
+        self.assertAlmostEqual(distance(a, b), 3 ** 0.5)
+        self.assertEqual(vocab, before)
 
 
 if __name__ == "__main__":
