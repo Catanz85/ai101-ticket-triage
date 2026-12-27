@@ -3531,3 +3531,140 @@ It does not establish performance on future populations, prove the
 assigned interpretations are uniquely correct or establish that a
 learned classifier would perform better. No learned system was
 implemented or compared during this challenge.
+
+## U03-L06 — Nearest-neighbor classification
+
+Date: December 27, 2026
+
+### Implementation
+
+Implemented NearestNeighborClassifier in classifier.py
+using the existing bag-of-words and cosine functions.
+The vocabulary is constructed from training examples only.
+
+Neighbors are ranked by descending cosine similarity,
+with ascending ticket ID used for equal similarities.
+The classifier uses unweighted top-k category voting.
+Tied leading categories are resolved using the nearest
+ranked neighbor belonging to a leading category.
+
+The predict interface returns only the predicted category.
+The trace interface exposes neighbors, similarities,
+votes, vote share, tie resolution and zero-similarity
+diagnostics. Explicit ticket ID exclusion prevents
+self-matches when querying training examples.
+
+### Mathematical validation
+
+Synthetic query: payment failed
+
+| Neighbor | Category | Cosine similarity |
+|---|---|---:|
+| A | Billing | 1.000000 |
+| B | Technical | 0.948683 |
+| C | Technical | 0.816497 |
+| D | Billing | 0.500000 |
+| E | Technical | 0.500000 |
+
+| k | Prediction | Vote share | Tie break |
+|---:|---|---:|---|
+| 1 | Billing | 100% | No |
+| 2 | Billing | 50% | Yes |
+| 5 | Technical | 60% | No |
+
+All five calculated similarities, ranking, voting,
+vote shares and explicit self-match exclusion passed.
+
+### Training-only demonstrations
+
+Training records: 240
+Training vocabulary: 688
+
+DEMO-001:
+I was charged twice for my monthly water bill.
+
+DEMO-002:
+I cannot log into my account to update my mailing address.
+
+DEMO-003:
+The online service request form displays an error when I submit it.
+
+| Demo | k | Prediction | Votes | Vote share |
+|---|---:|---|---|---:|
+| 001 | 1 | billing | billing: 1 | 100% |
+| 001 | 5 | billing | billing: 5 | 100% |
+| 002 | 1 | account | account: 1 | 100% |
+| 002 | 5 | account | account: 5 | 100% |
+| 003 | 1 | technical | technical: 1 | 100% |
+| 003 | 5 | technical | technical: 3, account: 1, billing: 1 | 60% |
+
+Nearest neighbors for DEMO-001:
+
+| Rank | Ticket | Category | Similarity |
+|---:|---|---|---:|
+| 1 | T147 | billing | 0.472456 |
+| 2 | T272 | billing | 0.472456 |
+| 3 | T042 | billing | 0.462910 |
+| 4 | T076 | billing | 0.412393 |
+| 5 | T264 | billing | 0.402911 |
+
+Nearest neighbors for DEMO-002:
+
+| Rank | Ticket | Category | Similarity |
+|---:|---|---|---:|
+| 1 | T125 | account | 0.667424 |
+| 2 | T059 | account | 0.613941 |
+| 3 | T252 | account | 0.572078 |
+| 4 | T199 | account | 0.571548 |
+| 5 | T186 | account | 0.558156 |
+
+No demonstration required a category vote tie-break.
+Vote share is neighbor agreement, not correctness
+probability or measured classifier accuracy.
+
+### Automated validation
+
+- New classifier tests: 18/18 passed.
+- Existing regression tests: 133/133 passed.
+- Total automated tests: 151/151 passed.
+- Test execution time: 0.089 seconds.
+- No training loader calls during automated tests.
+- Demonstration loader calls: train only.
+- Training CSV opens during successful demonstrations: 1.
+- Blocked access attempts during successful demonstrations: 0.
+- Held-out evaluation: not performed.
+- Frozen router: unchanged.
+- Existing tracked implementation files: unchanged.
+
+### Engineering defect disposition
+
+DEF-001: Missing router-baseline tag.
+The historical baseline commit was verified, and the
+missing annotated tag was created and published under
+explicit owner authorization. Existing tags were preserved.
+
+SPEC-001: Unspecified classifier interface requirements.
+Maestro clarified that the published lesson requirements
+govern acceptance and the student may select the interface.
+
+DEF-002: Missing trace and predict methods.
+The saved source contained an incomplete revision.
+The missing methods were appended and the mathematical
+runtime validation passed.
+
+DEF-003: Validation guard filename mismatch.
+The original guard rejected tickets.csv because its
+filename did not contain train. The corrected guard
+used the exact training path from the existing loader
+mapping. The classifier and tests were unchanged.
+
+### Retained local evidence
+
+- consolidated-inspection.gcjylU3M
+- DEF-002.QQU8b6YB
+- DEF-002-correction.MkWikzXz
+- demonstration-validation.gtecDWyI
+- DEF-003-correction.nxavrHj2
+
+Evidence is retained outside the project repository.
+The original failed execution records are preserved.

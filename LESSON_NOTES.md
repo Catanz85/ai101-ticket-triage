@@ -322,3 +322,105 @@ Coverage describes routing outcomes and does not measure
 classification accuracy.
 
 Held-out evaluation tickets were not loaded or analyzed.
+
+## U03-L06 — Nearest-neighbor classification
+
+Date: December 27, 2026
+
+### Learning concepts
+
+A nearest-neighbor classifier compares a new ticket
+against labeled training examples instead of using
+manually written category routing rules.
+
+Cosine similarity measures vector direction.
+Repeated words can affect the similarity score because
+bag-of-words vectors contain word counts.
+
+For k=1, the nearest training example determines
+the predicted category. For larger k, the selected
+neighbors vote on the predicted category.
+
+Vote share is calculated by dividing the winning
+category's vote count by k. It is not a calibrated
+probability that the prediction is correct.
+
+When category votes tie, the nearest example belonging
+to a tied leading category determines the prediction.
+
+Equal similarity scores are ordered by ticket ID.
+An all-zero similarity result is explicitly identified
+in the trace because there is no nonzero similarity
+evidence supporting the prediction.
+
+### Hand calculation
+
+Vocabulary: account, failed, payment, refund
+
+Query: payment failed
+Query vector: [0, 1, 1, 0]
+
+A: payment failed
+Vector: [0, 1, 1, 0]
+Category: Billing
+Cosine: 2 / (sqrt(2) * sqrt(2)) = 1
+
+B: payment payment failed
+Vector: [0, 1, 2, 0]
+Category: Technical
+Cosine: 3 / sqrt(10) = approximately 0.948683
+
+C: payment failed refund
+Vector: [0, 1, 1, 1]
+Category: Technical
+Cosine: 2 / sqrt(6) = approximately 0.816497
+
+D: payment refund
+Vector: [0, 0, 1, 1]
+Category: Billing
+Cosine: 1 / 2 = 0.5
+
+E: account payment
+Vector: [1, 0, 1, 0]
+Category: Technical
+Cosine: 1 / 2 = 0.5
+
+Ranking: A, B, C, D, E
+
+k=1: Billing, 1/1 votes, 100% vote share.
+k=2: Billing, 1/2 votes, 50% vote share.
+The tied vote is resolved using neighbor A.
+k=5: Technical, 3/5 votes, 60% vote share.
+
+The owner completed the mathematical worksheet before
+implementation. Runtime results matched the calculations.
+
+### Demonstration observations
+
+The duplicate water bill ticket was classified as billing
+for both k=1 and k=5. The account access ticket was
+classified as account for both values of k.
+
+The service request form error was classified as technical
+for both values of k. However, its five-neighbor vote
+contained three technical, one account and one billing
+example. The larger neighborhood exposed disagreement
+that was not visible from the single nearest neighbor.
+
+These examples illustrate learned category relationships
+and the value of diagnostic traces. They do not establish
+held-out accuracy or justify selecting an optimal k.
+
+### Limitations and data boundaries
+
+Bag-of-words does not preserve word order or fully
+represent semantic meaning. Unseen vocabulary is ignored.
+Common words can contribute to similarity.
+
+A deterministic prediction can still be returned when
+all similarities are zero. The diagnostic warning
+identifies the lack of nonzero similarity evidence.
+
+Only the training split was used. No held-out evaluation,
+classifier tuning or probability estimation was performed.
+The frozen rule-based router remains available unchanged.
