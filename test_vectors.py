@@ -6,6 +6,7 @@ import numpy as np
 
 from router import words
 from vectors import tokenize, build_vocabulary, bag_of_words
+from vectors import dot, norm, distance
 
 
 class TokenizeTests(unittest.TestCase):
@@ -160,6 +161,169 @@ class BagOfWordsTests(unittest.TestCase):
         np.testing.assert_array_equal(
             second, [0, 1, 0, 0]
         )
+
+
+class VectorOperationTests(unittest.TestCase):
+    def assert_operations(self, a, b):
+        x = np.array(a, dtype=float)
+        y = np.array(b, dtype=float)
+
+        self.assertAlmostEqual(dot(a, b), np.dot(x, y))
+        self.assertAlmostEqual(norm(a), np.linalg.norm(x))
+        self.assertAlmostEqual(norm(b), np.linalg.norm(y))
+        self.assertAlmostEqual(distance(a, b), np.linalg.norm(x - y))
+
+    def test_two_entry_hand_calculations(self):
+        a, b = [3, 4], [6, 8]
+        self.assertEqual(dot(a, b), 50)
+        self.assertEqual(norm(a), 5.0)
+        self.assertEqual(norm(b), 10.0)
+        self.assertEqual(distance(a, b), 5.0)
+        self.assert_operations(a, b)
+
+    def test_three_entry_hand_calculations(self):
+        a, b = [1, 2, 2], [3, 0, 1]
+        self.assertEqual(dot(a, b), 5)
+        self.assertEqual(norm(a), 3.0)
+        self.assertAlmostEqual(norm(b), 10 ** 0.5)
+        self.assertEqual(distance(a, b), 3.0)
+        self.assert_operations(a, b)
+
+    def test_empty_vectors(self):
+        for a in ([], (), np.array([])):
+            self.assertEqual(dot(a, a), 0)
+            self.assertEqual(norm(a), 0.0)
+            self.assertEqual(distance(a, a), 0.0)
+            self.assert_operations(a, a)
+
+    def test_single_entry(self):
+        self.assertEqual(dot([-3], [4]), -12)
+        self.assertEqual(norm([-3]), 3.0)
+        self.assertEqual(distance([-3], [4]), 7.0)
+        self.assert_operations([-3], [4])
+
+    def test_negative_coordinates(self):
+        self.assert_operations([-3, 4], [6, -8])
+
+    def test_mixed_numeric_types(self):
+        self.assert_operations([1, 2.5, -3], [0.5, 4, 2])
+
+    def test_zero_vectors(self):
+        self.assert_operations([0, 0], [3, 4])
+        self.assertEqual(norm([0, 0]), 0.0)
+
+    def test_identical_vectors(self):
+        self.assertEqual(distance([3, -4], [3, -4]), 0.0)
+        self.assert_operations([3, -4], [3, -4])
+
+    def test_tuple_inputs(self):
+        self.assert_operations((3, 4), (6, 8))
+
+    def test_numpy_inputs(self):
+        self.assert_operations(
+            np.array([3, 4], dtype=np.int64),
+            np.array([6.0, 8.0]),
+        )
+
+    def test_unequal_lengths(self):
+        for operation in (dot, distance):
+            with self.subTest(operation=operation.__name__):
+                with self.assertRaises(ValueError):
+                    operation([1], [1, 2])
+
+    def test_empty_nonempty_mismatch(self):
+        for operation in (dot, distance):
+            with self.assertRaises(ValueError):
+                operation([], [1])
+
+    def test_multidimensional_arrays(self):
+        bad = np.array([[1, 2]])
+        with self.assertRaises(ValueError):
+            norm(bad)
+        for operation in (dot, distance):
+            with self.assertRaises(ValueError):
+                operation([1, 2], bad)
+
+    def test_scalar_arrays(self):
+        with self.assertRaises(ValueError):
+            norm(np.array(1))
+
+    def test_nested_sequences(self):
+        for bad in ([[1]], [(1,)], [np.array([1])]):
+            with self.assertRaises(ValueError):
+                norm(bad)
+
+    def test_non_numeric_coordinates(self):
+        for bad in (["1"], [None], [object()]):
+            with self.assertRaises(TypeError):
+                norm(bad)
+            for operation in (dot, distance):
+                with self.assertRaises(TypeError):
+                    operation([1], bad)
+
+    def test_complex_and_boolean_coordinates(self):
+        for value in (1 + 2j, True, np.bool_(False), np.complex128(1j)):
+            with self.assertRaises(TypeError):
+                norm([value])
+
+    def test_nonfinite_coordinates(self):
+        for value in (float("nan"), float("inf"), -float("inf")):
+            with self.assertRaises(ValueError):
+                norm([value])
+            for operation in (dot, distance):
+                with self.assertRaises(ValueError):
+                    operation([1], [value])
+
+    def test_unsupported_containers(self):
+        for bad in ("123", 3, None, {1, 2}, {"x": 1}):
+            with self.assertRaises(TypeError):
+                norm(bad)
+
+    def test_return_types(self):
+        self.assertIsInstance(dot([1], [2]), int)
+        self.assertIsInstance(dot([1.5], [2]), float)
+        self.assertIsInstance(norm([1]), float)
+        self.assertIsInstance(distance([1], [2]), float)
+
+    def test_input_not_mutated(self):
+        a = np.array([3, 4])
+        b = [6, 8]
+        before_a = a.copy()
+        before_b = b.copy()
+        self.assert_operations(a, b)
+        np.testing.assert_array_equal(a, before_a)
+        self.assertEqual(b, before_b)
+
+    def test_integer_arithmetic_not_fixed_width(self):
+        a = np.array([2 ** 40], dtype=np.int64)
+        self.assertEqual(dot(a, a), 2 ** 80)
+        self.assertEqual(norm(a), float(2 ** 40))
+        self.assertEqual(distance(a, [0]), float(2 ** 40))
+
+    def test_scaling_and_coordinate_permutation(self):
+        a, b = [3, 4], [6, 8]
+        aa, bb = [6, 8], [12, 16]
+        self.assertEqual(dot(aa, bb), 4 * dot(a, b))
+        self.assertEqual(norm(aa), 2 * norm(a))
+        self.assertEqual(distance(aa, bb), 2 * distance(a, b))
+        self.assertEqual(dot(a[::-1], b[::-1]), dot(a, b))
+        self.assertEqual(distance(a[::-1], b[::-1]), distance(a, b))
+        self.assertEqual(dot(a, [8, 6]), 48)
+        self.assertAlmostEqual(distance(a, [8, 6]), 29 ** 0.5)
+
+    def test_bag_of_words_repetition(self):
+        vocab = build_vocabulary([
+            "engine warning light",
+            "engine warning",
+            "battery warning light",
+        ])
+        before = vocab.copy()
+        a = bag_of_words("engine warning light", vocab)
+        b = bag_of_words("engine warning light engine warning light", vocab)
+        np.testing.assert_array_equal(b, 2 * a)
+        self.assertAlmostEqual(distance(a, b), 3 ** 0.5)
+        self.assertEqual(vocab, before)
+        self.assert_operations(a, b)
 
 
 if __name__ == "__main__":
