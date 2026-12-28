@@ -3786,3 +3786,283 @@ was performed.
 
 The existing nearest-neighbor classifier, vectors,
 ticket loader and frozen router remain unchanged.
+
+## Unit 03 Lesson 08 — One-word Bayes verification
+
+### Guided calculation: billing / account
+
+Training population: 240 tickets.
+Billing population: 68 tickets.
+Word population: 26 tickets containing account.
+Joint population: 3 billing tickets containing account.
+
+Prior P(billing) = 68/240 = 28.333333%.
+Likelihood P(account | billing) = 3/68 = 4.411765%.
+Evidence P(account) = 26/240 = 10.833333%.
+
+Bayes substitution:
+
+(68/240) * (3/68) / (26/240)
+= 3/26
+= 11.538462%.
+
+Direct conditional recount: 3/26 = 11.538462%.
+
+Joint matching ticket IDs: T120, T147, T272.
+The remaining 23 word-matching tickets are account tickets.
+
+Observing account decreases the billing probability
+from 28.333333% to 11.538462%, a decrease of
+approximately 16.794872 percentage points.
+
+### Independent calculation: technical / error
+
+Training population: 240 tickets.
+Technical population: 80 tickets.
+Word population: 5 tickets containing error.
+Joint population: 4 technical tickets containing error.
+
+Prior P(technical) = 80/240 = 33.333333%.
+Likelihood P(error | technical) = 4/80 = 5%.
+Evidence P(error) = 5/240 = 2.083333%.
+
+Bayes substitution:
+
+(80/240) * (4/80) / (5/240)
+= 4/5
+= 80%.
+
+Direct conditional recount:
+
+| Ticket | Category | Technical match |
+| --- | --- | --- |
+| T032 | technical | Yes |
+| T063 | technical | Yes |
+| T119 | technical | Yes |
+| T230 | billing | No |
+| T268 | technical | Yes |
+
+Four of the five word-matching tickets are technical.
+The direct conditional probability is 4/5 = 80%.
+
+Observing error increases the technical probability
+from 33.333333% to 80%, an increase of approximately
+46.666667 percentage points.
+
+### Conceptual understanding
+
+Likelihood measures word occurrence within a category.
+Posterior measures category probability given a word.
+
+The joint count is the same, but the conditioning
+populations differ.
+
+A word can be common within a category without making
+that category likely overall. The category prior and
+the overall frequency of the word also matter.
+
+The evidence denominator adjusts the joint probability
+to the population containing the observed word.
+
+Both hand calculations reconcile exactly as fractions.
+Decimal rounding is used only for presentation.
+
+### Exact normal execution output
+
+```text
+One-word Bayes verification
+Category: billing
+Evidence word: account
+Training tickets: 240
+
+Training counts
+Category tickets: 68
+Word tickets: 26
+Joint tickets: 3
+
+Direct row-by-row recount
+T001 | account | How do I see which devices are signed in to my account?
+T049 | account | The verification email for my new account never came.
+T073 | account | I can't sign in with Google anymore. It says my account doesn't exist.
+T079 | account | I think my account was hacked. There are notes I didn't write.
+T080 | account | How do I change the owner of our team account?
+T120 | billing | How do I remove my saved PayPal account and use a card instead?
+T125 | account | Can I transfer my account to my work email?
+T147 | billing | I was charged after my account was supposed to be on the free plan.
+T165 | account | I want to change the language of my account emails.
+T172 | account | Can I have more than one account on the same device?
+T173 | account | The sign-up page says my email is already in use but I never created an account.
+T186 | account | My employer set up my account. Now that I've left, how do I keep my personal notes?
+T192 | account | How do I add a recovery phone number to my account?
+T199 | account | Someone changed my password and now I can't get into my account.
+T221 | account | My account was suspended and I don't know why.
+T238 | account | Please reactivate my account. I deleted it last week by mistake.
+T242 | account | My account is locked after too many sign-in attempts. How long until I can try again?
+T249 | account | How do I change the email address on my account?
+T252 | account | Can I remove my phone number from my account?
+T254 | account | bring my account back pls
+T263 | account | My old email address no longer exists, so I can't verify my account.
+T271 | account | My account has said pending verification for three days now.
+T272 | billing | My company card was charged for my personal account. Can you move the charge?
+T275 | account | Please delete my account and all of my data.
+T291 | account | I'd like to unsubscribe from all marketing emails but keep my account.
+T300 | account | How do I download a copy of all my data before I close my account?
+
+Probability components
+Prior P(billing): 68/240 = 0.283333333333
+Likelihood P(account | billing): 3/68 = 0.044117647059
+Evidence P(account): 26/240 = 0.108333333333
+
+Bayes substitution
+(68/240) * (3/68) / (26/240)
+Bayes posterior P(billing | account): 0.115384615385
+Direct conditional helper: 0.115384615385
+Direct row recount: 3/26 = 0.115384615385
+
+Prior: 28.333333%
+Posterior: 11.538462%
+Change: -16.794872 percentage points
+
+PASS: Prior versus direct count
+PASS: Likelihood versus direct count
+PASS: Bayes versus conditional helper
+PASS: Bayes versus direct row recount
+PASS: One-word Bayes verification
+```
+
+### Regression verification
+
+```text
+Ran 163 tests in 0.075s
+
+OK
+
+Test: L07-A01
+Description: Official start state
+Maze source: Official repository maze
+Input state: (1, 1)
+Expected result: [(2, 1), (1, 2)]
+Actual result: [(2, 1), (1, 2)]
+Verification status: PASS
+
+Test: L07-A02
+Description: Upper corridor and start destination
+Maze source: Official repository maze
+Input state: (1, 2)
+Expected result: [(1, 1), (1, 3)]
+Actual result: [(1, 1), (1, 3)]
+Verification status: PASS
+
+Test: L07-A03
+Description: Interior turn with blocked neighbors
+Maze source: Official repository maze
+Input state: (3, 3)
+Expected result: [(4, 3), (3, 4)]
+Actual result: [(4, 3), (3, 4)]
+Verification status: PASS
+
+Test: L07-A04
+Description: Three-way junction and directional ordering
+Maze source: Official repository maze
+Input state: (5, 8)
+Expected result: [(4, 8), (6, 8), (5, 7)]
+Actual result: [(4, 8), (6, 8), (5, 7)]
+Verification status: PASS
+
+Test: L07-A05
+Description: Vertical corridor with horizontal walls
+Maze source: Official repository maze
+Input state: (4, 1)
+Expected result: [(3, 1), (5, 1)]
+Actual result: [(3, 1), (5, 1)]
+Verification status: PASS
+
+Test: L07-A06
+Description: Official goal state
+Maze source: Official repository maze
+Input state: (11, 10)
+Expected result: [(10, 10), (11, 9)]
+Actual result: [(10, 10), (11, 9)]
+Verification status: PASS
+
+Test: L07-B01
+Description: Negative row and column protection
+Maze source: Supplemental 3x3 fixture
+Input state: (0, 0)
+Expected result: [(1, 0), (0, 1)]
+Actual result: [(1, 0), (0, 1)]
+Verification status: PASS
+
+Test: L07-B02
+Description: Upper boundary protection
+Maze source: Supplemental 3x3 fixture
+Input state: (0, 1)
+Expected result: [(1, 1), (0, 0), (0, 2)]
+Actual result: [(1, 1), (0, 0), (0, 2)]
+Verification status: PASS
+
+Test: L07-B03
+Description: Left boundary protection
+Maze source: Supplemental 3x3 fixture
+Input state: (1, 0)
+Expected result: [(0, 0), (2, 0), (1, 1)]
+Actual result: [(0, 0), (2, 0), (1, 1)]
+Verification status: PASS
+
+Test: L07-B04
+Description: Complete Up, Down, Left, Right ordering
+Maze source: Supplemental 3x3 fixture
+Input state: (1, 1)
+Expected result: [(0, 1), (2, 1), (1, 0), (1, 2)]
+Actual result: [(0, 1), (2, 1), (1, 0), (1, 2)]
+Verification status: PASS
+
+Test: L07-B05
+Description: Positive row and column overflow protection
+Maze source: Supplemental 3x3 fixture
+Input state: (2, 2)
+Expected result: [(1, 2), (2, 1)]
+Actual result: [(1, 2), (2, 1)]
+Verification status: PASS
+
+Test: L07-C01
+Description: Input maze preservation
+Maze source: Official repository maze
+Input state: (1, 1)
+Expected result: [(2, 1), (1, 2)]
+Actual result: [(2, 1), (1, 2)]
+Input maze unchanged: True
+Verification status: PASS
+
+Test: L07-C02
+Description: List and coordinate tuple structure
+Maze source: Supplemental 3x3 fixture
+Input state: (1, 1)
+Expected result: [(0, 1), (2, 1), (1, 0), (1, 2)]
+Actual result: [(0, 1), (2, 1), (1, 0), (1, 2)]
+Return type: list
+Coordinate type: two-element integer tuple
+Verification status: PASS
+
+Test: L07-C03
+Description: Repeated-call consistency
+Maze source: Official repository maze
+Input state: (5, 8)
+Expected result: [(4, 8), (6, 8), (5, 7)]
+Actual result: [(4, 8), (6, 8), (5, 7)]
+Second result: [(4, 8), (6, 8), (5, 7)]
+Third result: [(4, 8), (6, 8), (5, 7)]
+Repeated results identical: True
+Verification status: PASS
+
+Test: L07-C04
+Description: Movement into the official goal
+Maze source: Official repository maze
+Input state: (10, 10)
+Expected result: [(9, 10), (11, 10)]
+Actual result: [(9, 10), (11, 10)]
+Goal destination present: (11, 10)
+Verification status: PASS
+```
+
+All 163 existing automated tests passed. The normal Bayes execution opened only the designated training CSV once. Regression tests opened no CSV files. No held-out data was accessed. All seven protected source fingerprints matched.

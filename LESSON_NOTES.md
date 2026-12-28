@@ -490,3 +490,45 @@ probability and raises ValueError.
 
 Only labeled training records were used for the actual
 dataset demonstration.
+
+## Unit 03 Lesson 08 — Updating a guess with Bayes' rule
+
+### Engineering decisions
+
+- Added standalone bayes.py for normal script execution.
+- Selected billing as the category and account as the word.
+- Reused prior(), p_word_given_category(), and
+  p_category_given_word() without changing their interfaces.
+- Selected the existing plain-Python backend explicitly.
+- Counted evidence using the existing whole-word tokenizer.
+- Retained the evidence denominator in the Bayes calculation.
+- Compared the posterior with the conditional helper and
+  direct row recount using math.isclose(), with relative
+  tolerance 1e-12 and absolute tolerance 0.0.
+- Printed full word-matching training rows for traceability.
+- Preserved the independent technical/error calculation as
+  mathematical documentation only.
+
+### Scope and validation
+
+The implementation verifies one word and one category.
+It introduces no new project functions, classes, dependencies,
+smoothing, likelihood products, classifier scoring, prediction
+behavior or held-out evaluation.
+
+The existing probability helpers, nearest-neighbor classifier,
+vector implementation, ticket loader and frozen router remain
+unchanged.
+
+The normal script execution reproduced the approved counts:
+240 total, 68 billing, 26 account-word tickets and 3 joint
+matches. Bayes and direct counting both yielded 3/26.
+
+The independent mathematical example yielded 4/5.
+
+All 163 existing regression tests passed. No new test module
+was introduced because the published lesson requires a
+standalone one-word verification, which performs its own
+explicit numerical comparisons.
+
+Required commit message: Add one-word Bayes update.
