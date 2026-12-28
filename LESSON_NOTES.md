@@ -424,3 +424,69 @@ identifies the lack of nonzero similarity evidence.
 Only the training split was used. No held-out evaluation,
 classifier tuning or probability estimation was performed.
 The frozen rule-based router remains available unchanged.
+
+## U03-L07 — Estimating probabilities from counts
+
+Date: December 27, 2026
+
+### Mathematical concepts
+
+Event probability divides the count of outcomes
+satisfying an event by the total number of outcomes.
+
+A prior is the share of all training tickets belonging
+to a specified category.
+
+Conditional probability restricts the denominator
+to the population described by the condition.
+
+### Owner hand calculations
+
+Small labeled training table: eight tickets.
+
+Billing tickets: A, B, C.
+Tickets containing account: A, B, D, G.
+Billing tickets containing account: A, B.
+
+Event probability:
+4 tickets containing account / 8 total tickets
+= 4/8 = 50%.
+
+Billing prior:
+3 billing tickets / 8 total tickets
+= 3/8 = 37.5%.
+
+Word given category:
+2 billing tickets containing account / 3 billing tickets
+= 2/3 = approximately 66.67%.
+
+Category given word:
+2 billing tickets containing account / 4 tickets containing account
+= 2/4 = 50%.
+
+P(account | billing) examines only the three billing
+tickets. P(billing | account) examines only the four
+tickets containing account.
+
+The numerator is the same, but the denominators
+describe different populations.
+
+The owner completed and verified all six mathematical
+exercises before implementation.
+
+### Implementation observations
+
+Plain Python counts outcomes through Boolean conditions.
+NumPy uses Boolean arrays and counts the matching entries.
+Both methods produce the same numerators, denominators
+and probability values.
+
+Word occurrence is counted per ticket, not per repeated
+token. Categories are matched to the existing labels.
+
+A zero numerator with a positive denominator produces
+zero. An empty conditioning population has an undefined
+probability and raises ValueError.
+
+Only labeled training records were used for the actual
+dataset demonstration.

@@ -3668,3 +3668,121 @@ mapping. The classifier and tests were unchanged.
 
 Evidence is retained outside the project repository.
 The original failed execution records are preserved.
+
+## U03-L07 — Estimating probabilities from counts
+
+Date: December 27, 2026
+
+Implemented probability.py with equivalent plain-Python
+and NumPy backends.
+
+Required interfaces:
+- prior(category, tickets, *, backend="python")
+- p_word_given_category(word, category, tickets, *, backend="python")
+- p_category_given_word(category, word, tickets, *, backend="python")
+
+The existing tokenizer supplies normalized whole-word
+matching. Each ticket contributes at most one occurrence
+of a specified word.
+
+The numerator counts the event within its stated
+population. The denominator counts that population.
+
+### Verified execution results
+
+```text
+HAND-CALCULATION RECONCILIATION
+
+P(word=account)
+  Numerator: 4
+  Denominator: 8
+  Fraction: 4/8
+  Plain Python: 0.500000000
+  NumPy: 0.500000000
+  Percentage: 50.0000%
+  Agreement: PASS
+
+P(category=billing)
+  Numerator: 3
+  Denominator: 8
+  Fraction: 3/8
+  Plain Python: 0.375000000
+  NumPy: 0.375000000
+  Percentage: 37.5000%
+  Agreement: PASS
+
+P(account word | billing category)
+  Numerator: 2
+  Denominator: 3
+  Fraction: 2/3
+  Plain Python: 0.666666667
+  NumPy: 0.666666667
+  Percentage: 66.6667%
+  Agreement: PASS
+
+P(billing category | account word)
+  Numerator: 2
+  Denominator: 4
+  Fraction: 2/4
+  Plain Python: 0.500000000
+  NumPy: 0.500000000
+  Percentage: 50.0000%
+  Agreement: PASS
+
+ACTUAL TRAINING PROBABILITIES
+
+P(word=account)
+  Numerator: 26
+  Denominator: 240
+  Fraction: 26/240
+  Plain Python: 0.108333333
+  NumPy: 0.108333333
+  Percentage: 10.8333%
+  Agreement: PASS
+
+P(category=billing)
+  Numerator: 68
+  Denominator: 240
+  Fraction: 68/240
+  Plain Python: 0.283333333
+  NumPy: 0.283333333
+  Percentage: 28.3333%
+  Agreement: PASS
+
+P(account word | billing category)
+  Numerator: 3
+  Denominator: 68
+  Fraction: 3/68
+  Plain Python: 0.044117647
+  NumPy: 0.044117647
+  Percentage: 4.4118%
+  Agreement: PASS
+
+P(billing category | account word)
+  Numerator: 3
+  Denominator: 26
+  Fraction: 3/26
+  Plain Python: 0.115384615
+  NumPy: 0.115384615
+  Percentage: 11.5385%
+  Agreement: PASS
+
+Training records: 240
+New probability tests: 12/12
+Existing regression tests: 151/151
+Total tests: 163/163
+Plain Python and NumPy: PASS
+Training-only boundary: PASS
+Held-out evaluation: not performed
+```
+
+Zero numerators return zero when the denominator is
+positive. Empty conditioning populations raise ValueError.
+Invalid backends, invalid categories and word queries
+that do not normalize to exactly one token are rejected.
+
+No smoothing, classifier scoring or held-out evaluation
+was performed.
+
+The existing nearest-neighbor classifier, vectors,
+ticket loader and frozen router remain unchanged.
