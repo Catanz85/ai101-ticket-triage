@@ -118,3 +118,42 @@ cat outputs/unit-04/lesson-01/mobile-histogram.txt
 ```
 
 The generated charts and joined artifact are retained in `outputs/unit-04/lesson-01/`; chart contents are embedded above for review. Required commit message: `Audit router errors by channel`. Commit and push require separate CTS Stamp 2.
+
+## Risks
+
+### Bias risk
+
+Mobile users bear likely delays from incorrect routing: rule mobile 18/21 (85.71%), web 22/39 (56.41%), gap 29.30 percentage points. Keyword coverage is a hypothesis, not proven causation. Gender Shades reported up to 34.7% error for darker-skinned women versus 0.8% for lighter-skinned men (33.9 pp); incorrect classification may disproportionately harm the former group. Amazon reportedly penalized resumes containing “women’s”, potentially reducing interview opportunities. Historical male-dominated training data is a hypothesis; inspect training composition and compare otherwise identical resumes with and without the wording.
+
+Proposed mitigation: use the existing Bayes classifier rather than the rule router. Retained Bayes results: mobile 6/21 (28.57%), web 11/39 (28.21%), gap 0.37 pp. On independent future data require lower mobile error, smaller absolute channel gap and no increase in web error relative to rules on the same evaluation population. No new evaluation or deployment occurred.
+
+### Privacy risk
+
+Samsung engineers reportedly submitted confidential code to an external chatbot. Code can directly disclose proprietary information and permit inference of internal architecture when combined with other sources. This does not establish public release or unauthorized access.
+
+The course tickets are fictional. An email-shaped string or long digit run is a signal, not proof of a real identity or breach. Joining ticket details with account records could reveal identity and account activity. No such join was performed.
+
+Training-only inspection: 240 unique tickets; accepted Git blob verified. Counts below are affected tickets, not occurrences. Long digit run means seven or more consecutive decimal digits.
+
+| Signal | Before | After in-memory redaction |
+|---|---:|---:|
+| at | 0/240 | 0/240 |
+| email | 0/240 | 0/240 |
+| digits | 0/240 | 0/240 |
+| union | 0/240 | 0/240 |
+
+Automated contextual screening (affected tickets, not confirmed disclosures):
+
+- account identity reference: 25/240.
+- credential reference: 10/240.
+- financial reference: 24/240.
+- business sensitive reference: 6/240.
+- possible explicit secret: 0/240.
+- possible phone: 0/240.
+- possible name or address: 0/240.
+
+These categories identify references or possible explicit details, not verified personal identities or confidential business facts. The email and digit counts establish only detectable patterns. No exhaustive human contextual review was performed; names, addresses, secrets and business details may be missed or falsely flagged. No raw examples retained.
+
+Proposed privacy mitigation: redact email-shaped strings and long digit runs before external AI processing. Require zero detectable email patterns and zero long digit runs after filtering, with all 240 tickets preserved. The in-memory demonstration does not eliminate all identifiers or inference risks. Original data unchanged; no external transmission.
+
+Validation: synthetic worksheet passed; 262 existing regression tests passed under dataset guard. Original attempt opened training once but failed at terminal review; authorized recovery opened training once more. Total training opens: two; held-out opens: zero. Original regression evidence reused. Required commit: `Add bias and privacy risks`.
