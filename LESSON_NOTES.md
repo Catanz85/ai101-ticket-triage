@@ -565,3 +565,37 @@ The existing router, nearest-neighbor and Lesson 08 modules are preserved.
 Direct multiplication can underflow for very long known-word inputs.
 An invalid normalization total raises ArithmeticError.
 Log-space scoring is outside the current lesson scope.
+
+## Unit 03 — Lesson 10: Tuning by minimizing error
+
+Tuning error is the wrong prediction count divided by the number
+of tuning examples. The setting is selected by minimum tuning error.
+
+The supplied split_training() function is preserved unchanged.
+Seed 101 partitions the 240 training tickets into 180 fit tickets
+and 60 tuning tickets. The populations are disjoint.
+
+Every candidate is built from the same fit population and evaluated
+against the same tuning population in the same order.
+
+The candidate settings are k=1, k=3, k=5, k=9 and Bayes.
+
+The tie policy established before measurement is:
+k=1, k=3, k=5, k=9, Bayes.
+
+For k=1, evaluating on the fit population with self-matching
+permitted may give misleadingly low error. This does not establish
+performance on unseen tickets. Fit error is not used for selection.
+
+After selection, the chosen classifier uses all 240 training tickets
+and the final 60-ticket test dataset is evaluated exactly once.
+
+Final test access is blocked during development, synthetic testing
+and tuning. An exclusive persistent attempt record prevents automatic
+repetition, including after an interrupted evaluation.
+
+The original router, nearest-neighbor and Bayes implementations,
+and all existing dependencies remain unchanged.
+
+Measured selected candidate: Bayes.
+Final test error: 17/60 = 28.333333%.

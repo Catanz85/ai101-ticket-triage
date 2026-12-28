@@ -4144,3 +4144,132 @@ OK
 ```
 
 Dataset access audit: one training dataset open during mathematical verification; no held-out access during audited runs. Baseline, dependency, targeted and full regression checks opened neither ticket dataset.
+
+## Unit 03 — Lesson 10: Tuning by minimizing error
+
+# U03-L10 Mathematical Worksheet
+
+## 1. Hand-calculated synthetic example
+
+| Ticket | Actual | Candidate A | Candidate B |
+|---|---|---|---|
+| 1 | Account | Account | Account |
+| 2 | Billing | Billing | Billing |
+| 3 | Technical | Account | Technical |
+| 4 | Other | Other | Other |
+| 5 | Account | Billing | Billing |
+
+Candidate A: 2/5 = 0.40 = 40%.
+Candidate B: 1/5 = 0.20 = 20%.
+Candidate B minimizes error on these same examples.
+
+## 2. Actual tuning evidence
+
+Training: 240 tickets; fit: 180; tuning: 60; seed: 101.
+
+| Candidate | Data split | Wrong count out of 60 | Error rate |
+|---|---|---:|---:|
+| k=1 | Tuning | 28/60 | 46.67% |
+| k=3 | Tuning | 23/60 | 38.33% |
+| k=5 | Tuning | 20/60 | 33.33% |
+| k=9 | Tuning | 22/60 | 36.67% |
+| Bayes | Tuning | 18/60 | 30.00% |
+
+### Individual calculations
+
+- k=1: 28/60 = 0.466666666667 = 46.666667%.
+- k=3: 23/60 = 0.383333333333 = 38.333333%.
+- k=5: 20/60 = 0.333333333333 = 33.333333%.
+- k=9: 22/60 = 0.366666666667 = 36.666667%.
+- Bayes: 18/60 = 0.300000000000 = 30.000000%.
+
+## 3. Selected candidate
+
+Selected: Bayes.
+Minimum tuning error: 18/60 = 30.000000%.
+
+Fixed tie priority, established before measurement:
+k=1, k=3, k=5, k=9, Bayes.
+
+## 4. Fit-data error
+
+k=1: 0/180 = 0.000000%.
+
+Self-matching was permitted. A fit ticket can find itself among its nearest neighbors, producing deceptively low fit error. Zero fit error is possible but not guaranteed, because identical representations and ranking ties can occur.
+
+Fit error did not select the candidate.
+
+## 5. Error-versus-k illustration
+
+```text
+Tuning error versus k
+Error (%)
+  46.67 |    o
+  45.00 |
+  43.33 |
+  41.67 |
+  40.00 |
+  38.33 |             o
+  36.67 |                               o
+  35.00 |
+  33.33 |                      *
+  31.67 |
+  30.00 |
+  28.33 |
+  26.67 |
+  25.00 |
+  23.33 |
+  21.67 |
+  20.00 |
+  18.33 |
+  16.67 |
+  15.00 |
+  13.33 |
+  11.67 |
+  10.00 |
+   8.33 |
+   6.67 |
+   5.00 |
+   3.33 |
+   1.67 |
+   0.00 |
+        +------------------------------------
+            k=1      k=3      k=5      k=9
+           46.67    38.33    33.33    36.67
+Horizontal axis: nearest-neighbor k
+* = lowest measured nearest-neighbor error
+o = other measured nearest-neighbor error
+Bayes (not a k value): 18/60 = 30.00%
+Overall selected candidate: Bayes
+```
+
+## 6. Final test measurement
+
+Selected candidate: Bayes.
+Refit population: all 240 training tickets.
+Final wrong count: 17/60.
+Final error: 17/60 = 0.283333333333 = 28.333333%.
+
+The final result was measured only after candidate selection. It was not used to rank candidates, choose k, or change settings.
+
+## 7. Data-boundary explanation
+
+The fit subset builds the candidates. The tuning subset selects the setting using the same 60 examples for every candidate. All 240 training tickets are then used by the selected classifier. The separate 60-ticket test population is reserved for the single final measurement.
+
+Using fit data to select the setting can favor memorization. Using final test data to tune would make the test result part of model selection rather than a separate measurement.
+
+### Automated validation
+
+Baseline tests: 186/186 PASS
+New tuning tests: 28/28 PASS
+Complete regression: 214/214 PASS
+
+### Dataset access verification
+
+Baseline, targeted and full regression runs: zero training and zero held-out dataset opens.
+
+Actual tuning: one training dataset open; zero held-out opens.
+
+Final evaluation: one training dataset open and one held-out dataset open, after verified selection.
+
+The selected candidate alone was evaluated on the final test population. The result is retained outside the repository with a persistent attempt marker.
