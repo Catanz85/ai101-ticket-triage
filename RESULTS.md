@@ -4066,3 +4066,81 @@ Verification status: PASS
 ```
 
 All 163 existing automated tests passed. The normal Bayes execution opened only the designated training CSV once. Regression tests opened no CSV files. No held-out data was accessed. All seven protected source fingerprints matched.
+
+## Unit 03 — Lesson 09: Bayes classifier
+
+Training-only mathematical and implementation verification:
+
+```text
+Training tickets: 240
+Vocabulary: 688
+Word-presence counts: {'password': {'account': 7, 'billing': 0, 'other': 0, 'technical': 0}, 'reset': {'account': 4, 'billing': 0, 'other': 0, 'technical': 0}, 'the': {'account': 16, 'billing': 26, 'other': 5, 'technical': 30}}
+
+=== M01: TWO LIKELIHOODS ===
+7/60 * 4/60 = 7/900 0.0077777777777777776
+Direct joint occurrence: 1/20
+Independence is a modeling assumption.
+
+=== M02: STRONGER AND WEAKER EVIDENCE ===
+Account prior: 1/4 0.25
+Password posterior: 1 1.0
+The posterior: 16/77 0.2077922077922078
+Strong change: 0.75
+Weak change: -0.04220779220779221
+
+=== M03: UNSMOOTHED ZERO ===
+Billing unsmoothed score: 0
+
+=== M04: ADD-ONE SMOOTHING ===
+Billing password likelihood: 1/70 0.014285714285714285
+
+=== M05: EXACT RAW CATEGORY SCORES ===
+account exact = 5/1922 decimal = 0.002601456815817
+billing exact = 17/294000 decimal = 0.000057823129252
+other exact = 1/8670 decimal = 0.000115340253749
+technical exact = 1/20172 decimal = 0.000049573666468
+
+=== M06: EXACT NORMALIZATION ===
+Raw sum: 129213986311/45752520002000 0.002824193865285
+account exact = 119023205000/129213986311 decimal = 0.921132521316445
+billing exact = 7936661633/387641958933 decimal = 0.020474206803737
+other exact = 15831321800/387641958933 decimal = 0.040840062421458
+technical exact = 6804360500/387641958933 decimal = 0.017553209458360
+
+=== M07: ACTUAL CLASSIFIER OUTPUT ===
+Input: password reset
+account raw = 0.002601456815817 confidence = 0.921132521316445
+billing raw = 0.000057823129252 confidence = 0.020474206803737
+other raw = 0.000115340253749 confidence = 0.040840062421458
+technical raw = 0.000049573666468 confidence = 0.017553209458360
+Prediction: account
+Confidence sum: 1.0
+
+=== M08: SHARED DENOMINATOR ===
+PASS: Raw and normalized rankings agree
+
+=== ADDITIONAL ACCEPTANCE CONTROLS ===
+PASS: 'PASSWORD, RESET!'
+PASS: 'reset password'
+PASS: 'password password reset'
+PASS: 'password reset zzunknownwordzz'
+PASS: Prior-only confidence: ''
+PASS: Prior-only confidence: 'zzunknownwordzz'
+PASS: All four categories
+PASS: Exact mathematical reference agreement
+PASS: Known category-absent words remain positive
+PASS: Training-only independent plain-Python execution
+Confidence is not guaranteed correctness probability.
+```
+
+Targeted classifier tests: 23 passed.
+
+Full regression:
+
+```text
+Ran 186 tests in 0.041s
+
+OK
+```
+
+Dataset access audit: one training dataset open during mathematical verification; no held-out access during audited runs. Baseline, dependency, targeted and full regression checks opened neither ticket dataset.

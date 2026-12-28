@@ -532,3 +532,36 @@ standalone one-word verification, which performs its own
 explicit numerical comparisons.
 
 Required commit message: Add one-word Bayes update.
+
+## Unit 03 — Lesson 09: Building a Bayes classifier
+
+The classifier receives training tickets directly and derives category
+priors, training vocabulary and binary word-presence counts exclusively
+from those supplied records.
+
+For each known distinct query word, multiply the category prior by
+the smoothed likelihood:
+
+    (category tickets containing word + 1) / (category count + 2)
+
+The denominator adds two because word presence has two possible
+outcomes. Globally unknown words are ignored. Repeated words contribute
+only once. A query with no known words returns normalized priors.
+
+The conditional-independence assumption simplifies the joint likelihood.
+The shared evidence denominator does not affect category ranking.
+Normalize raw scores by their sum and select the largest confidence.
+Confidence is not a guaranteed probability of correctness.
+
+Interfaces:
+
+- bayes_scores(text, training_tickets): raw category scores.
+- bayes_classify(text, training_tickets): prediction and confidence.
+
+The classifier uses only the Python standard library. Equal scores
+use alphabetical tie-breaking. Empty training populations are rejected.
+The existing router, nearest-neighbor and Lesson 08 modules are preserved.
+
+Direct multiplication can underflow for very long known-word inputs.
+An invalid normalization total raises ArithmeticError.
+Log-space scoring is outside the current lesson scope.
