@@ -1,4 +1,61 @@
-# ai101-ticket-triage
+# AI Ticket Triage & Classification
+
+An educational AI engineering project by Matthew Catania, completed as part of Maestro AI101. It compares explicit rules, statistical learning and hybrid routing with human review using fictional support tickets.
+
+## Results
+
+| System | Held-out result |
+|---|---|
+| Frozen rule router | 20/60 correct (33.33%) |
+| Naive Bayes | 43/60 correct (71.67%) |
+| Hybrid | 38/57 automatic decisions correct (66.67%); 3/60 referred for review |
+
+Naive Bayes classified 23 additional tickets correctly, an improvement of 38.33 percentage points calculated from exact fractions. The hybrid used a different fitting population (180 fit, 60 tuning), so its results do not isolate the effect of architecture. Review outcomes remain unresolved. The same 60 held-out tickets were used in earlier comparisons; independent validation is needed before deployment.
+
+## Engineering approach
+
+- Ordered deterministic routing rules and fallback; bag-of-words vectors and smoothed Naive Bayes.
+- Hybrid routing: qualified rules, classifier score threshold and human review. Threshold selected on tuning data, not held-out results.
+- Breadth-first and depth-first maze search, vector mathematics and probability foundations.
+- Responsible AI analysis: channel disparities, privacy screening, transparency, appeals and accountability.
+- 268 automated regression tests passed at the academic checkpoint. No new test run is claimed for this documentation update.
+
+## Evaluation and limitations
+
+The course provides 240 labeled training tickets and 60 held-out tickets. Rule error rates were 22/39 web (56.41%) and 18/21 mobile (85.71%); Bayes errors were 11/39 web (28.21%) and 6/21 mobile (28.57%). Hybrid automatic error rates were 9/38 web (23.68%) and 10/19 mobile (52.63%). These small fictional samples do not establish production accuracy or fairness. Classifier scores are not calibrated guarantees of correctness.
+
+## Getting started
+
+Python 3.9 or newer is required by the original course documentation. The final academic validation used Python 3.13.5.
+
+```bash
+git clone https://github.com/Catanz85/ai101-ticket-triage.git
+cd ai101-ticket-triage
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -v
+```
+
+## Project documentation
+
+- [Course summary](SUMMARY.md), [comparison](COMPARISON.md) and [results](RESULTS.md)
+- [Responsible AI audit](AUDIT.md), [impact assessment](IMPACT.md) and [architecture choices](CHOICES.md)
+- [Error analysis](ERRORS.md) and [lesson notes](LESSON_NOTES.md)
+
+## Attribution
+
+Original starter repository, fictional datasets and educational framework: [Maestro College AI Software Engineering](https://github.com/Maestro-College-AI-Software-Engineering/ai101-ticket-triage). The subsequent coursework implementation and documentation were developed by Matthew Catania with AI-assisted engineering support. No new license or redistribution rights are asserted for the original materials.
+
+Academic checkpoint: `57179bdd4092372250be20478336d1779925f6a4`.
+
+---
+
+## Original educational documentation
+
+The original course README follows, with its heading nested and clone URL updated for this repository.
+
+### ai101-ticket-triage
 
 Practice data for **AI101 Introduction to AI Concepts & Math Foundations**.
 
@@ -6,7 +63,7 @@ The support inbox of a note-taking app gets hundreds of messages a week, and eac
 
 The tickets were written for this course. They are not real customer messages. The app is fictional: it has web and mobile versions and three plans (Free, Pro and Team).
 
-## What's in the repo
+### What's in the repo
 
 | File | What it is |
 |---|---|
@@ -18,10 +75,10 @@ The tickets were written for this course. They are not real customer messages. T
 
 You need Python 3.9 or newer. The loaders use only the standard library; numpy comes in when Unit 3 asks for it.
 
-## Quick start
+### Quick start
 
 ```bash
-git clone https://github.com/Maestro-College-AI-Software-Engineering/ai101-ticket-triage.git
+git clone https://github.com/Catanz85/ai101-ticket-triage.git
 cd ai101-ticket-triage
 python tickets.py
 python maze.py
@@ -36,7 +93,7 @@ tickets = load_tickets("train")
 print(tickets[0]["text"], "->", tickets[0]["category"])
 ```
 
-## Columns
+### Columns
 
 | Column | Meaning |
 |---|---|
@@ -45,7 +102,7 @@ print(tickets[0]["text"], "->", tickets[0]["category"])
 | `text` | The message exactly as the customer typed it, typos and abbreviations included. |
 | `category` | The team that should handle it: `billing`, `technical`, `account` or `other`. |
 
-## How the tickets were labeled
+### How the tickets were labeled
 
 Each ticket is labeled with the team that has to act on it, even when it mentions another topic.
 
@@ -56,12 +113,12 @@ Each ticket is labeled with the team that has to act on it, even when it mention
 
 Some tickets are hard to label, just like a real inbox. When you disagree with a label, say so in your write-up rather than changing the file.
 
-## Rules for fair measurement
+### Rules for fair measurement
 
 1. Build and tune only with `data/tickets.csv`.
 2. Use `data/test_tickets.csv` to measure. If you change your system after looking at individual test tickets, your test score is no longer honest. Say so when you report it.
 3. Write the logic yourself. No machine-learning libraries (scikit-learn, pandas and the like) in this course.
 
-## The maze
+### The maze
 
 In `data/maze.txt`, `#` is a wall, `.` is open floor, `S` is the start and `G` is the goal. You can move up, down, left or right, one cell per step, and never through a wall.
