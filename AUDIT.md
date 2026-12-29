@@ -157,3 +157,35 @@ These categories identify references or possible explicit details, not verified 
 Proposed privacy mitigation: redact email-shaped strings and long digit runs before external AI processing. Require zero detectable email patterns and zero long digit runs after filtering, with all 240 tickets preserved. The in-memory demonstration does not eliminate all identifiers or inference risks. Original data unchanged; no external transmission.
 
 Validation: synthetic worksheet passed; 262 existing regression tests passed under dataset guard. Original attempt opened training once but failed at terminal review; authorized recovery opened training once more. Total training opens: two; held-out opens: zero. Original regression evidence reused. Required commit: `Add bias and privacy risks`.
+
+## Transparency, accountability and work risks
+
+### Decision evidence
+
+Selection: lowest retained mobile ID for which the rule router was wrong and Bayes correct. This is a deliberately illustrative disagreement, not a random sample or new evaluation. Fictional ticket T025: 'keeps closing on iphone'. Expected: technical.
+
+Exact `route_with_trace` output: `('other', ['other_default'])`.
+
+Exact `bayes_classify` output: `{'prediction': 'technical', 'confidence': {'account': 0.07333031711791835, 'billing': 0.3585842530152314, 'other': 0.06502462260698458, 'technical': 0.5030608072598658}}`.
+
+The rule trace exposes successful rule identifiers in firing order. Source inspection explains priority and fallback; the trace alone does not list all rejected conditions or matched words. Here the fallback indicates no earlier rule returned a category. Bayes exposes a prediction and normalized model scores, derived from category priors and smoothed presence likelihoods for known distinct query words. Unknown words are ignored. These scores are inspectable numerical evidence, not calibrated correctness probabilities or a complete causal explanation. Both outputs reproduce retained predictions. A trace shows the computation, not whether the label, rules, training population or decision are fair or correct.
+
+Prior audit preserved: mobile mean unique words 4.86 versus web 11.21; mobile wording is shorter and may be abbreviated. Rule errors: mobile 18/21 (85.71%), web 22/39 (56.41%), gap 29.30 pp. Bayes: mobile 6/21 (28.57%), web 11/39 (28.21%), gap 0.37 pp. Less mobile evidence is a plausible explanation for uncertainty, not proven cause of the smaller gap. No aggregate classifier evaluation repeated.
+
+### Contestability and accountability
+
+A misrouted customer may face delay. The service should disclose the assigned team, original message and relevant rule or score evidence in understandable form, without exposing other customers' data. The customer needs the intended category criteria and a way to correct wording or challenge routing. Provide a reachable human support contact, a tracked review request, reassignment and notice of the outcome. The deploying organization investigates, corrects the decision and makes amends for harm; the software is not accountable.
+
+Moffatt v. Air Canada, 2024 BCCRT 149: the chatbot incorrectly advised that a bereavement discount could be requested after travel. The customer relied on that advice, paid regular fares and was refused a partial refund. The customer retained a screenshot and correspondence; the applicable fare policy and receipts were relevant evidence. A human review should reconcile the conflicting advice, correct the fare and explain the outcome. The customer pursued the airline and ultimately the British Columbia Civil Resolution Tribunal. The tribunal found negligent misrepresentation by Air Canada and awarded CAD 650.88 in damages, plus interest and fees. Air Canada, not its chatbot, was responsible. Source: https://www.canlii.org/en/bc/bccrt/doc/2024/2024bccrt149/2024bccrt149.html (paras. 13–32, 40–43).
+
+### Work risk: Klarna
+
+Klarna reported on February 27, 2024 that its assistant handled 2.3 million conversations, about two-thirds of service chats, with workload equivalent to 700 full-time agents and resolution time under two minutes versus 11 previously. These are company claims, not independent measurements or proof of 700 layoffs.
+
+Task replacement: routine customer questions and standard refund/return support handled end-to-end by automation instead of human agents. Task change: remaining agents may handle more complex disputes, escalations, checking and correcting AI responses, requiring more judgment and different skills. These are plausible changes, not independently verified worker outcomes.
+
+Worker mitigation: paid training and supported reassignment to exception handling. Assess the same cohort before training and within 60 days afterward using a fixed ten-case rubric; proficiency means at least nine correct resolutions including required escalations. Success requires at least 90% of all enrolled workers meeting proficiency afterward and improvement over baseline; missing assessments count as not proficient. Record numerator, denominator and both rates. This is a proposed check, not an observed result.
+
+Source: https://www.klarna.com/international/press/klarna-ai-assistant-handles-two-thirds-of-customer-service-chats-in-its-first-month/ ; task examples: https://openai.com/index/klarna/ .
+
+Validation: 262 existing regression tests passed; existing audit report reproduced from retained evidence; one controlled training read and zero held-out reads by diagnostic code. No router, dataset or evaluation logic changed.
